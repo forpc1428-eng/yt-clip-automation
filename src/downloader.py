@@ -22,6 +22,9 @@ def _base_ytdlp_cmd(work_dir: Path) -> list[str]:
     cookies = ensure_cookies_file(work_dir)
     if cookies:
         cmd += ["--cookies", str(cookies)]
+    else:
+        # On cloud/datacenter IPs without cookies, try non-web player clients first
+        cmd += ["--extractor-args", "youtube:player_client=tv,android_vr,mweb"]
 
     proxy = os.getenv("PROXY_URL", "").strip()
     if proxy:
