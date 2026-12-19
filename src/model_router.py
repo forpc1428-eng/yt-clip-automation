@@ -87,7 +87,7 @@ def probe_all_models(cfg: dict | None = None) -> dict:
     candidates = get_ranked_models(cfg)
     # Also try discovering any brand-new flash-latest models dynamically
     try:
-        c0 = genai.Client(api_key=keys[0])
+        c0 = genai.Client(api_key=keys[0], http_options=types.HttpOptions(timeout=12000))
         discovered = []
         for m in c0.models.list():
             name = (m.name or "").replace("models/", "")
@@ -100,16 +100,16 @@ def probe_all_models(cfg: dict | None = None) -> dict:
     except Exception as exc:
         print(f"[model_router] Model list skipped: {str(exc)[:120]}")
 
-    # Probe up to 10 best candidates with short timeout-friendly call
+    # Probe up to 8 best candidates with hard 12s timeout
     healthy_timed = []
-    for model_name in candidates[:10]:
+    for model_name in candidates[:8]:
         ok = False
         err_msg = ""
         best_ms = None
         for ki, key in enumerate(keys):
             t0 = time.monotonic()
             try:
-                client = genai.Client(api_key=key)
+                client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=12000))
                 resp = client.models.generate_content(
                     model=model_name,
                     contents="Reply with OK",
@@ -163,7 +163,7 @@ def generate_json_with_router(prompt: str, cfg: dict, temperature: float = 0.35)
             continue
         for ki, key in enumerate(keys):
             try:
-                client = genai.Client(api_key=key)
+                client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=30000))
                 resp = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
