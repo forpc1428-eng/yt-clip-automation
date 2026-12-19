@@ -65,6 +65,33 @@ def fetch_latest_channel_videos(channel_id: str, limit: int = 5) -> list[dict]:
     return items
 
 
+def _pick_english_audio_format_id(info: dict) -> str | None:
+    """Strictly pick the exact English (preferring 'English original') audio format ID."""
+    candidates = []
+    for f in info.get("formats") or []:
+        if f.get("vcodec") != "none" or f.get("acodec", "none") == "none":
+            continue
+        lang = str(f.get("language") or "").lower().strip()
+        note = str(f.get("format_note") or "").lower()
+        is_en = lang.startswith("en") or "english" in note
+        if not is_en:
+            continue
+        score = 0.0
+        if "original" in note:
+            score += 1000.0
+        if f.get("ext") == "m4a" or "mp4a" in str(f.get("acodec") or "").lower():
+            score += 100.0
+        score += float(f.get("abr") or 0.0)
+        candidates.append((score, f["format_id"], lang, note))
+
+    if not candidates:
+        return None
+    candidates.sort(key=lambda x: x[0], reverse=True)
+    best = candidates[0]
+    print(f"[audio] Selected strict English track: id={best[1]} lang={best[2]} note='{best[3]}'")
+    return str(best[1])
+
+
 def fetch_video_metadata(video_url: str, work_dir: Path) -> dict:
     """Download info.json + English subtitles (json3) without downloading full video."""
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -112,6 +139,7 @@ def fetch_video_metadata(video_url: str, work_dir: Path) -> dict:
         "sub_path": sub_path,
         "heatmap": info.get("heatmap") or [],
         "chapters": info.get("chapters") or [],
+        "en_audio_format_id": _pick_english_audio_format_id(info),
     }
 
 
@@ -142,15 +170,16 @@ def parse_json3_subtitles(sub_path: Path | None) -> list[dict]:
     return entries
 
 
-def download_full_audio(video_url: str, work_dir: Path, video_id: str) -> Path:
-    """Download complete original English audio track (prevents DASH section audio truncation)."""
+def download_full_audio(video_url: str, work_dir: Path, video_id: str, audio_format_id: str | None = None) -> Path:
+    """Download complete strict-English original audio track."""
     existing = list(work_dir.glob(f"{video_id}.audio.*"))
     if existing and existing[0].stat().st_size > 100_000:
         return existing[0]
 
     out_tpl = str(work_dir / f"{video_id}.audio.%(ext)s")
+    fmt = f"{audio_format_id}/bestaudio[language^=en]" if audio_format_id else "bestaudio[language^=en]/bestaudio[ext=m4a]/bestaudio"
     cmd = _base_ytdlp_cmd(work_dir) + [
-        "-f", "140-20/bestaudio[language^=en]/bestaudio[ext=m4a]/bestaudio",
+        "-f", fmt,
         "--sleep-requests", "1",
         "-o", out_tpl,
         video_url,
@@ -226,16 +255,17 @@ def parse_json3_words(sub_path: Path | None) -> list[dict]:
     return deduped
 
 
-def download_full_video(video_url: str, out_path: Path, work_dir: Path, max_height: int = 2160) -> Path:
-    """Download highest-bitrate video source (4K -> 2K -> 1080p Enhanced Premium 616 -> 270 -> 137)."""
+def download_full_video(video_url: str, out_path: Path, work_dir: Path, max_height: int = 2160, audio_format_id: str | None = None) -> Path:
+    """Download highest-bitrate video source paired strictly with English original audio."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if out_path.exists() and out_path.stat().st_size > 1_000_000:
         return out_path
+    a_fmt = audio_format_id or "bestaudio[language^=en]/bestaudio"
     fmt = (
-        f"401+140-20/313+140-20/bestvideo[height=2160]+bestaudio/"
-        f"400+140-20/271+140-20/bestvideo[height=1440]+bestaudio/"
-        f"616+140-20/270+140-20/614+140-20/137+140-20/"
-        f"bestvideo[height<={max_height}]+bestaudio/best[height<={max_height}]/best"
+        f"401+{a_fmt}/313+{a_fmt}/bestvideo[height=2160]+{a_fmt}/"
+        f"400+{a_fmt}/271+{a_fmt}/bestvideo[height=1440]+{a_fmt}/"
+        f"616+{a_fmt}/270+{a_fmt}/614+{a_fmt}/137+{a_fmt}/"
+        f"bestvideo[height<={max_height}]+{a_fmt}/best[height<={max_height}]/best"
     )
     cmd = _base_ytdlp_cmd(work_dir) + [
         "-f", fmt,

@@ -1,12 +1,5 @@
 {
   "processed_videos": {
-    "hUYP14z7zOQ": {
-      "title": "I Recreated Video Games in Real Life",
-      "processed_at_utc": "2026-12-19T13:01:42Z",
-      "clip_count": 1,
-      "drive_file_id": "18M2Irh3reRAvE53u5uDW4CjIfEhhI6gS",
-      "drive_folder": "https://drive.google.com/drive/folders/1fWVin6J-qAfJgvdyRAHdqxzKF7C8qRjo"
-    },
     "_ZUqEla8nko": {
       "title": "Guess The Flag",
       "skipped_reason": "duration<180s",
@@ -31,68 +24,12 @@
       "title": "Can Arnold Schwarzenegger Guess the Weight?",
       "skipped_reason": "duration<180s",
       "processed_at_utc": "2026-12-19T18:35:43Z"
-    },
-    "plN7JMbadRg": {
-      "title": "Eat Everything In A Grocery Store, Win $1,000,000",
-      "processed_at_utc": "2026-12-19T18:44:40Z",
-      "clip_count": 3,
-      "drive_folder": "https://drive.google.com/drive/folders/1NNWzqLQCt6onDfXOGiXKXgwa8uZt6_uX"
     }
   },
   "published_drive_files": {},
-  "scheduled_items": [
-    {
-      "video_id": "FypwNiouxcw",
-      "title": "Real-Life Mario Kart Gets INSANE #Shorts",
-      "url": "https://youtube.com/shorts/FypwNiouxcw",
-      "publish_at_utc": "2026-12-19T15:00:00Z",
-      "source_id": "hUYP14z7zOQ"
-    },
-    {
-      "video_id": "KqPrKvG35R4",
-      "title": "Blindfolded Grocery Store Speed Run #Shorts",
-      "url": "https://youtube.com/shorts/KqPrKvG35R4",
-      "publish_at_utc": "2026-12-20T04:30:00Z",
-      "source_id": "plN7JMbadRg"
-    },
-    {
-      "video_id": "c-zmFfwZTIQ",
-      "title": "Caught Hiding Expired Food #Shorts",
-      "url": "https://youtube.com/shorts/c-zmFfwZTIQ",
-      "publish_at_utc": "2026-12-20T10:00:00Z",
-      "source_id": "plN7JMbadRg"
-    },
-    {
-      "video_id": "-LeNjuCf6ys",
-      "title": "Worst Grocery Shopper Ever #Shorts",
-      "url": "https://youtube.com/shorts/-LeNjuCf6ys",
-      "publish_at_utc": "2026-12-20T15:00:00Z",
-      "source_id": "plN7JMbadRg"
-    }
-  ],
-  "last_scheduled_utc": "2026-12-20T15:00:00Z",
-  "history": [
-    {
-      "video_id": "hUYP14z7zOQ",
-      "title": "Real-Life Mario Kart Gets INSANE",
-      "clips": 1,
-      "resolution": "1440x2560",
-      "drive_folder": "https://drive.google.com/drive/folders/1fWVin6J-qAfJgvdyRAHdqxzKF7C8qRjo",
-      "youtube_url": "https://youtube.com/shorts/FypwNiouxcw",
-      "at": "2026-12-19T13:01:42Z"
-    },
-    {
-      "video_id": "plN7JMbadRg",
-      "title": "Eat Everything In A Grocery Store, Win $1,000,000",
-      "clips": 3,
-      "resolution": "1440x2560",
-      "drive_folder": "https://drive.google.com/drive/folders/1NNWzqLQCt6onDfXOGiXKXgwa8uZt6_uX",
-      "at": "2026-12-19T18:44:40Z"
-    }
-  ],
-  "uploaded_clip_keys": {
-    "plN7JMbadRg:484-526": "https://youtube.com/shorts/KqPrKvG35R4",
-    "plN7JMbadRg:884-932": "https://youtube.com/shorts/c-zmFfwZTIQ",
-    "plN7JMbadRg:526-568": "https://youtube.com/shorts/-LeNjuCf6ys"
-  }
+  "scheduled_items": [],
+  "recent_clips": [],
+  "uploaded_clip_keys": {},
+  "last_scheduled_utc": null,
+  "history": []
 }

@@ -67,8 +67,8 @@ def _process_video(
     entries = parse_json3_subtitles(meta.get("sub_path"))
     words = parse_json3_words(meta.get("sub_path"))
 
-    print(f"[2/6] Downloading full English audio track ({meta['title']})")
-    audio_path = download_full_audio(video_url, vid_work, meta["video_id"])
+    print(f"[2/6] Downloading strict-English audio track ({meta['title']})")
+    audio_path = download_full_audio(video_url, vid_work, meta["video_id"], audio_format_id=meta.get("en_audio_format_id"))
 
     print(f"[3/6] Picking top {count} high-retention Shorts moments (30-58s)...")
     picked, picker_used = select_best_clips(
@@ -106,7 +106,7 @@ def _process_video(
             elif count >= 2:
                 max_h = int(cfg["drive"].get("source_max_height", 1440))
                 print(f"      Downloading full {max_h}p source once & caching to Drive/sources/{cache_name}...")
-                download_full_video(video_url, local_full, vid_work, max_height=max_h)
+                download_full_video(video_url, local_full, vid_work, max_height=max_h, audio_format_id=meta.get("en_audio_format_id"))
                 drv_cache_client.upload_file(local_full, sources_id, mime_type="video/mp4")
                 keep_n = int(cfg["drive"].get("max_cached_sources", 5))
                 drv_cache_client.prune_oldest_files(sources_id, keep_newest=keep_n)
