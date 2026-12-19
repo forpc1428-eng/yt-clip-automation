@@ -220,6 +220,29 @@ def parse_json3_words(sub_path: Path | None) -> list[dict]:
     return deduped
 
 
+def download_full_video(video_url: str, out_path: Path, work_dir: Path, max_height: int = 1440) -> Path:
+    """Download a single high-quality video file (for Drive sources/ cache & fast multi-clipping)."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    if out_path.exists() and out_path.stat().st_size > 1_000_000:
+        return out_path
+    fmt = (
+        f"bestvideo[height={max_height}]+bestaudio/"
+        f"bestvideo[height<={max_height}]+bestaudio/"
+        f"best[height<={max_height}]/best"
+    )
+    cmd = _base_ytdlp_cmd(work_dir) + [
+        "-f", fmt,
+        "--merge-output-format", "mp4",
+        "--sleep-requests", "1",
+        "-o", str(out_path),
+        video_url,
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if not out_path.exists() or out_path.stat().st_size < 1_000_000:
+        raise RuntimeError(f"Full video download failed:\n{res.stderr[-1500:]}")
+    return out_path
+
+
 def download_video_section(video_url: str, start_sec: float, end_sec: float, out_path: Path, work_dir: Path) -> Path:
     """Download a padded 2K (1440p) video section (with 1080p/2160p graceful fallback)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)

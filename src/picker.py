@@ -300,10 +300,23 @@ def _pick_with_rules(
                 end = min(duration - 0.2, start + win)
 
         snippet = [e["text"] for e in entries if start <= e["start"] <= end]
-        best_line = max(snippet, key=lambda t: len(HYPE_PATTERNS.findall(t)) + t.count("!"), default="")
-        base_title = re.sub(r"\s+", " ", best_line).strip(" .,!?")
-        title = base_title[:56] if 10 <= len(base_title) <= 56 else f"{video_meta['title'][:46].strip()} | Pt {len(candidates)+1}"
-        hook_line = " ".join(title.split()[:5]).upper() if 2 <= len(title.split()) else "WAIT FOR THE END"
+        def _title_quality(t: str) -> float:
+            cleaned = re.sub(r"[^A-Za-z0-9$ ]+", " ", t)
+            toks = [w for w in cleaned.split() if len(w) > 1]
+            uniq = len({w.lower() for w in toks})
+            if uniq < 4 or len(t.strip()) < 16:
+                return -1.0
+            return uniq * 0.6 + len(HYPE_PATTERNS.findall(t)) * 1.1 + min(t.count("!"), 2) * 0.4
+        best_line = max(snippet, key=_title_quality, default="")
+        base_title = re.sub(r"\s+", " ", best_line).strip(" .,!?\t\r\n")
+        base_title = re.sub(r"[<>]", "", base_title)
+        if _title_quality(best_line) >= 3.0 and 16 <= len(base_title) <= 56:
+            title = base_title
+        else:
+            short_src = re.sub(r"[<>]", "", video_meta["title"]).strip()[:46].strip()
+            title = f"{short_src} | Highlight {len(candidates)+1}"
+        hook_words = [w for w in re.sub(r"[^A-Za-z0-9$ ]+", "", title).split() if w][:5]
+        hook_line = " ".join(hook_words).upper() if len(hook_words) >= 2 else "WAIT FOR THE END"
 
         candidates.append({
             "start": start,

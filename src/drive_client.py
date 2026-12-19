@@ -42,6 +42,13 @@ class DriveClient:
             _, resp = req.next_chunk()
         return resp
 
+    def find_file_by_name(self, name: str, parent_id: str) -> dict | None:
+        safe = name.replace("'", "\\'")
+        q = f"'{parent_id}' in parents and name = '{safe}' and trashed = false"
+        resp = self.service.files().list(q=q, fields="files(id, name, size)", pageSize=5).execute()
+        files = resp.get("files", [])
+        return files[0] if files else None
+
     def list_files(self, folder_id: str, mime_prefix: str | None = None) -> list[dict]:
         q = f"'{folder_id}' in parents and trashed = false and mimeType != '{FOLDER_MIME}'"
         if mime_prefix:

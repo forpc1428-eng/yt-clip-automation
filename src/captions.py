@@ -103,8 +103,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             tok = _escape_ass(w["word"])
             if not tok or rel_e - rel_s < 0.04:
                 continue
-            # Clean redundant punctuation artifacts like [Music]
-            if re.fullmatch(r"\[.*\]|\(.*\)", tok):
+            # Strip YouTube auto-caption speaker-change markers and sound tags
+            if re.fullmatch(r"[>»<]+", tok) or re.fullmatch(r"\[.*\]|\(.*\)", tok):
+                continue
+            tok = re.sub(r"^[>»]+|[<«]+$", "", tok).strip()
+            if not tok:
                 continue
             clip_words.append({"start": rel_s, "end": rel_e, "word": tok})
 

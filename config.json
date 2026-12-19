@@ -42,6 +42,9 @@
   "drive": {
     "enabled": true,
     "strict_drive_first": true,
+    "cache_source_in_drive": true,
+    "source_max_height": 1440,
+    "sources_subfolder": "sources",
     "inbox_subfolder": "inbox",
     "ready_subfolder": "ready",
     "posted_subfolder": "posted"

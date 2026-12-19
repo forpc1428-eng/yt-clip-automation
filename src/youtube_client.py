@@ -51,7 +51,12 @@ def compute_next_schedule_slot(
 
 
 def _format_title(raw_title: str, max_len: int = 70) -> str:
-    t = raw_title.strip()
+    import re
+    t = re.sub(r"[\r\n\t<>]+", " ", str(raw_title or ""))
+    t = re.sub(r"[^\x20-\x7E\u00A0-\uFFFF]+", "", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    if len(t) < 3:
+        t = "Wait For The Ending"
     if "#shorts" not in t.lower() and len(t) + 8 <= max_len:
         t = f"{t} #Shorts"
     return t[:max_len].strip()

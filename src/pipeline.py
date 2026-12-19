@@ -8,6 +8,7 @@ from .captions import build_premium_ass
 from .clipper import render_smart_short
 from .downloader import (
     download_full_audio,
+    download_full_video,
     download_video_section,
     fetch_latest_channel_videos,
     fetch_video_metadata,
@@ -82,19 +83,50 @@ def _process_video(
     target_w = int(cfg["clips"].get("target_width", 1440))
     target_h = int(cfg["clips"].get("target_height", 2560))
 
-    print(f"[4/6] Downloading 2K segments & rendering strict {target_w}x{target_h} Shorts...")
+    # Check/populate optional Google Drive `sources/` cache so a video is downloaded ONCE & reused forever
+    cached_full_src = None
+    drv_cache_client = None
+    cache_enabled = bool(cfg.get("drive", {}).get("cache_source_in_drive", True)) and do_drive and bool(os.getenv("DRIVE_FOLDER_ID", "").strip())
+    if cache_enabled:
+        try:
+            drv_cache_client = DriveClient()
+            sources_id = drv_cache_client.ensure_subfolder(cfg["drive"].get("sources_subfolder", "sources"))
+            cache_name = f"{meta['video_id']}.mp4"
+            local_full = vid_work / cache_name
+            found_cached = drv_cache_client.find_file_by_name(cache_name, sources_id)
+            if found_cached:
+                print(f"      Reusing cached source from Drive/sources/{cache_name} (zero YouTube download!)")
+                drv_cache_client.download_file(found_cached["id"], local_full)
+                cached_full_src = local_full
+            elif count >= 2:
+                max_h = int(cfg["drive"].get("source_max_height", 1440))
+                print(f"      Downloading full {max_h}p source once & caching to Drive/sources/{cache_name}...")
+                download_full_video(video_url, local_full, vid_work, max_height=max_h)
+                drv_cache_client.upload_file(local_full, sources_id, mime_type="video/mp4")
+                cached_full_src = local_full
+                print(f"      Cached source saved to Drive/sources/{cache_name}")
+        except Exception as exc:
+            print(f"      [warn] Source cache skipped ({exc}); falling back to fast segment download.")
+            cached_full_src = None
+
+    print(f"[4/6] Rendering strict {target_w}x{target_h} Shorts...")
     rendered_clips = []
     for idx, c in enumerate(picked, start=1):
-        pad = 3.0
-        dl_start = max(0.0, c["start"] - pad)
-        dl_end = min(meta["duration"], c["end"] + pad) if meta["duration"] > 0 else c["end"] + pad
-        raw_path = vid_work / f"raw_{idx:02d}.mp4"
         out_name = f"{idx:02d}_{c['slug']}.mp4"
         out_path = batch_out / out_name
 
-        download_video_section(video_url, dl_start, dl_end, raw_path, vid_work)
-        local_start = c["start"] - dl_start
-        local_end = local_start + (c["end"] - c["start"])
+        if cached_full_src is not None:
+            raw_path = cached_full_src
+            local_start = c["start"]
+            local_end = c["end"]
+        else:
+            pad = 3.0
+            dl_start = max(0.0, c["start"] - pad)
+            dl_end = min(meta["duration"], c["end"] + pad) if meta["duration"] > 0 else c["end"] + pad
+            raw_path = vid_work / f"raw_{idx:02d}.mp4"
+            download_video_section(video_url, dl_start, dl_end, raw_path, vid_work)
+            local_start = c["start"] - dl_start
+            local_end = local_start + (c["end"] - c["start"])
 
         # Generate sleek editorial ASS captions + 3s visual hook bar
         ass_path = None
