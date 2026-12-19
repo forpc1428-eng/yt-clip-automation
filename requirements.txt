@@ -1,5 +1,5 @@
 yt-dlp>=2026.1.1
-opencv-python-headless>=4.10.0
+opencv-python>=4.10.0
 numpy>=1.26.0
 imageio-ffmpeg>=0.5.1
 google-api-python-client>=2.140.0

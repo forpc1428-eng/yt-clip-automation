@@ -8,9 +8,17 @@ from .utils import get_ffmpeg_exe
 
 
 def _load_cascades():
-    base = Path(cv2.data.haarcascades)
-    frontal = cv2.CascadeClassifier(str(base / "haarcascade_frontalface_default.xml"))
-    profile = cv2.CascadeClassifier(str(base / "haarcascade_profileface.xml"))
+    cls = getattr(cv2, "CascadeClassifier", None)
+    data_mod = getattr(cv2, "data", None)
+    if cls is None or data_mod is None or not hasattr(data_mod, "haarcascades"):
+        return None, None
+    base = Path(data_mod.haarcascades)
+    frontal = cls(str(base / "haarcascade_frontalface_default.xml"))
+    profile = cls(str(base / "haarcascade_profileface.xml"))
+    if frontal.empty():
+        frontal = None
+    if profile.empty():
+        profile = None
     return frontal, profile
 
 
@@ -42,12 +50,14 @@ def _detect_cuts(frames_small: list[np.ndarray]) -> list[int]:
 
 
 def _find_face_center_x(frame_bgr, frontal, profile, orig_w: int) -> float | None:
+    if frontal is None and profile is None:
+        return None
     h, w = frame_bgr.shape[:2]
     gray = cv2.equalizeHist(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY))
     min_sz = (int(h * 0.09), int(h * 0.09))
 
-    faces = list(frontal.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=5, minSize=min_sz))
-    if not faces:
+    faces = list(frontal.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=5, minSize=min_sz)) if frontal is not None else []
+    if not faces and profile is not None:
         pf = profile.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=5, minSize=min_sz)
         faces = list(pf)
         if not faces:
