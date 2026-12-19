@@ -151,20 +151,27 @@ def _pick_with_gemini(
     count: int,
     min_sec: float,
     max_sec: float,
-) -> list[dict] | None:
+) -> tuple[list[dict] | None, str | None]:
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key or not entries:
-        return None
+        return None, None
 
     try:
         from google import genai
         from google.genai import types
     except Exception:
-        return None
+        return None, None
 
     ideal_min = cfg["clips"].get("ideal_min_seconds", 34)
     ideal_max = cfg["clips"].get("ideal_max_seconds", 52)
-    model_name = cfg.get("gemini", {}).get("model", "gemini-2.5-flash")
+    gem_cfg = cfg.get("gemini", {})
+    primary_model = gem_cfg.get("model", "gemini-2.5-flash")
+    raw_chain = list(gem_cfg.get("fallback_models") or [primary_model, "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.0-flash-lite"])
+    # Preserve order while deduplicating with primary model first
+    model_chain = []
+    for m in [primary_model] + raw_chain:
+        if m and m not in model_chain:
+            model_chain.append(m)
     default_cat = str(cfg["youtube"].get("category_id", "24"))
 
     top_peaks = []
@@ -205,21 +212,34 @@ Transcript:
 """
 
     client = genai.Client(api_key=api_key)
-    resp = client.models.generate_content(
-        model=model_name,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.35,
-        ),
-    )
-    data = json.loads((resp.text or "").strip())
-    if isinstance(data, dict) and "clips" in data:
-        data = data["clips"]
-    if not isinstance(data, list):
-        return None
-    data.sort(key=lambda x: float(x.get("hook_score") or 0), reverse=True)
-    return _enforce_bounds(data, video_meta["duration"], min_sec, max_sec, count, default_cat=default_cat)
+    last_err = None
+    for model_name in model_chain:
+        try:
+            resp = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0.35,
+                ),
+            )
+            data = json.loads((resp.text or "").strip())
+            if isinstance(data, dict) and "clips" in data:
+                data = data["clips"]
+            if not isinstance(data, list):
+                continue
+            data.sort(key=lambda x: float(x.get("hook_score") or 0), reverse=True)
+            bounded = _enforce_bounds(data, video_meta["duration"], min_sec, max_sec, count, default_cat=default_cat)
+            if bounded:
+                print(f"      [gemini] Selected via model: {model_name}")
+                return bounded, model_name
+        except Exception as exc:
+            last_err = exc
+            print(f"      [gemini] Model {model_name} unavailable/quota hit ({str(exc)[:120]}); trying next...")
+            continue
+    if last_err:
+        print(f"      [gemini] All models exhausted ({str(last_err)[:120]}).")
+    return None, None
 
 
 def _pick_with_rules(
@@ -354,9 +374,10 @@ def select_best_clips(
     energy = compute_audio_energy_per_sec(audio_path)
 
     try:
-        picked = _pick_with_gemini(video_meta, entries, energy, cfg, n_clips, mn, mx)
-        if picked:
-            return picked, "gemini"
+        res = _pick_with_gemini(video_meta, entries, energy, cfg, n_clips, mn, mx)
+        if res and res[0]:
+            picked, used_model = res
+            return picked, f"gemini:{used_model}"
     except Exception as exc:
         print(f"[picker] Gemini failed ({exc}); falling back to audio+transcript scorer.")
 
