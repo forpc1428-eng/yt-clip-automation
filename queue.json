@@ -1,0 +1,117 @@
+{
+  "target_stock": 20,
+  "videos": [
+    {
+      "video_id": "hUYP14z7zOQ",
+      "url": "https://www.youtube.com/watch?v=hUYP14z7zOQ",
+      "title": "I Recreated Video Games in Real Life",
+      "views": 50000000,
+      "clips": 3,
+      "priority": 1
+    },
+    {
+      "video_id": "plN7JMbadRg",
+      "url": "https://www.youtube.com/watch?v=plN7JMbadRg",
+      "title": "Eat Everything In A Grocery Store, Win $1,000,000",
+      "views": 388000000,
+      "clips": 3,
+      "priority": 2
+    },
+    {
+      "video_id": "RE3_PGwDwhw",
+      "url": "https://www.youtube.com/watch?v=RE3_PGwDwhw",
+      "title": "Lose 150 Lbs Together, Win $250,000",
+      "views": 221000000,
+      "clips": 3,
+      "priority": 3
+    },
+    {
+      "video_id": "gTKS8SAwUzE",
+      "url": "https://www.youtube.com/watch?v=gTKS8SAwUzE",
+      "title": "I Survived The Most Extreme Places On Earth",
+      "views": 161000000,
+      "clips": 3,
+      "priority": 4
+    },
+    {
+      "video_id": "GpQSUjNsNm0",
+      "url": "https://www.youtube.com/watch?v=GpQSUjNsNm0",
+      "title": "7 Days Stranded in The Arctic",
+      "views": 157000000,
+      "clips": 3,
+      "priority": 5
+    },
+    {
+      "video_id": "Af6i6ChAVTw",
+      "url": "https://www.youtube.com/watch?v=Af6i6ChAVTw",
+      "title": "Last To Leave Mansion, Keeps It",
+      "views": 151000000,
+      "clips": 3,
+      "priority": 6
+    },
+    {
+      "video_id": "6C-xmYnZ_Rc",
+      "url": "https://www.youtube.com/watch?v=6C-xmYnZ_Rc",
+      "title": "Drive Around Earth In Lamborghini, Keep It!",
+      "views": 147000000,
+      "clips": 3,
+      "priority": 7
+    },
+    {
+      "video_id": "Qtl8lJwbd4g",
+      "url": "https://www.youtube.com/watch?v=Qtl8lJwbd4g",
+      "title": "Escape 100 Cops, Win $500,000",
+      "views": 145000000,
+      "clips": 3,
+      "priority": 8
+    },
+    {
+      "video_id": "AaMdXZMvT3w",
+      "url": "https://www.youtube.com/watch?v=AaMdXZMvT3w",
+      "title": "Survive 30 Days On An Island With Your Ex, Win $250,000",
+      "views": 130000000,
+      "clips": 3,
+      "priority": 9
+    },
+    {
+      "video_id": "q6fgVVmdpgY",
+      "url": "https://www.youtube.com/watch?v=q6fgVVmdpgY",
+      "title": "Last Person Standing Wins $250,000",
+      "views": 124000000,
+      "clips": 3,
+      "priority": 10
+    },
+    {
+      "video_id": "iYlODtkyw_I",
+      "url": "https://www.youtube.com/watch?v=iYlODtkyw_I",
+      "title": "Survive 30 Days Chained To A Stranger, Win $250,000",
+      "views": 118000000,
+      "clips": 3,
+      "priority": 11
+    },
+    {
+      "video_id": "_c2e1NcI3Sc",
+      "url": "https://www.youtube.com/watch?v=_c2e1NcI3Sc",
+      "title": "Beat Professional Athlete, Win $100,000",
+      "views": 112000000,
+      "clips": 3,
+      "priority": 12
+    },
+    {
+      "video_id": "__fmDj0ZJ1Q",
+      "url": "https://www.youtube.com/watch?v=__fmDj0ZJ1Q",
+      "title": "50 YouTube Legends Fight For $1,000,000",
+      "views": 101000000,
+      "clips": 3,
+      "priority": 13
+    },
+    {
+      "video_id": "lVylRtlPOIE",
+      "url": "https://www.youtube.com/watch?v=lVylRtlPOIE",
+      "title": "I Granted 100 Kids Their Biggest Wish!",
+      "views": 84000000,
+      "clips": 2,
+      "priority": 14
+    }
+  ]
+}

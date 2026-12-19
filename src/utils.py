@@ -35,6 +35,7 @@ def load_state(path: Path = STATE_PATH) -> dict:
         return {
             "processed_videos": {},
             "published_drive_files": {},
+            "scheduled_items": [],
             "last_scheduled_utc": None,
             "history": [],
         }

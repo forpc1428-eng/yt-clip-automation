@@ -201,6 +201,14 @@ def _process_video(
                 category_id=sidecar["category_id"],
             )
             state["last_scheduled_utc"] = slot_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+            state.setdefault("scheduled_items", []).append({
+                "video_id": yt_res["video_id"],
+                "title": yt_res["title"],
+                "url": yt_res["url"],
+                "publish_at_utc": yt_res["publish_at_utc"],
+                "source_id": meta["video_id"],
+            })
+            state["scheduled_items"] = state["scheduled_items"][-200:]
             local_slot = slot_utc.astimezone(tz).strftime("%Y-%m-%d %H:%M %Z")
             clip["youtube"] = {**yt_res, "publish_at_local": local_slot}
             sidecar["youtube"] = clip["youtube"]
@@ -305,6 +313,14 @@ def publish_from_drive_ready(cfg: dict, state: dict, limit: int | None, work_dir
             local_vid, title, desc, tags, slot_utc, cfg, source_url=src_url, category_id=cat_id
         )
         state["last_scheduled_utc"] = slot_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+        state.setdefault("scheduled_items", []).append({
+            "video_id": yt_res["video_id"],
+            "title": yt_res["title"],
+            "url": yt_res["url"],
+            "publish_at_utc": yt_res["publish_at_utc"],
+            "source_id": meta.get("source_url", fid),
+        })
+        state["scheduled_items"] = state["scheduled_items"][-200:]
         state.setdefault("published_drive_files", {})[fid] = {
             "name": vf["name"],
             "youtube_id": yt_res["video_id"],
@@ -324,6 +340,30 @@ def publish_from_drive_ready(cfg: dict, state: dict, limit: int | None, work_dir
 
     print(f"[drive->yt] Total scheduled this run: {published}")
     return published
+
+
+def _load_queue() -> dict:
+    q_path = ROOT_DIR / "queue.json"
+    if not q_path.exists():
+        return {"target_stock": 20, "videos": []}
+    return json.loads(q_path.read_text(encoding="utf-8"))
+
+
+def _count_future_scheduled_stock(state: dict) -> int:
+    """Count Shorts already scheduled in the future so we maintain the target stock buffer."""
+    now = utc_now()
+    count = 0
+    for item in state.get("scheduled_items", []):
+        raw = item.get("publish_at_utc")
+        if not raw:
+            continue
+        try:
+            dt = __import__("datetime").datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            if dt > now:
+                count += 1
+        except ValueError:
+            continue
+    return count
 
 
 def main() -> None:
@@ -386,11 +426,15 @@ def main() -> None:
         return
 
     processed_any = False
+    min_src_dur = float(cfg["clips"].get("min_source_duration_seconds", 180))
+    target_stock = int(cfg["clips"].get("target_stock", 20))
+
+    # 1. Check RSS for ANY brand-new full MrBeast upload first (skip Shorts/trailers < 3 min)
     for ch in cfg.get("channels", []):
         cid = ch["channel_id"]
         print(f"[auto] Checking RSS for {ch['name']} ({cid})")
         try:
-            items = fetch_latest_channel_videos(cid, limit=5)
+            items = fetch_latest_channel_videos(cid, limit=6)
         except Exception as exc:
             print(f"[auto] RSS fetch failed for {ch['name']}: {exc}")
             continue
@@ -398,7 +442,23 @@ def main() -> None:
         for item in items:
             if item["video_id"] in state.get("processed_videos", {}) and not args.force:
                 continue
-            print(f"[auto] New video found: {item['title']} ({item['video_id']})")
+            try:
+                probe = fetch_video_metadata(item["url"], work_dir / "_probe")
+                shutil.rmtree(work_dir / "_probe", ignore_errors=True)
+                if probe.get("duration", 0) < min_src_dur:
+                    print(f"[auto] Skipping Short/promo ({probe.get('duration')}s): {item['title']}")
+                    state.setdefault("processed_videos", {})[item["video_id"]] = {
+                        "title": item["title"],
+                        "skipped_reason": f"duration<{int(min_src_dur)}s",
+                        "processed_at_utc": utc_now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    }
+                    save_state(state)
+                    continue
+            except Exception as exc:
+                print(f"[auto] Probe failed for {item['video_id']}: {exc}")
+                continue
+
+            print(f"[auto] New full video found: {item['title']} ({item['video_id']})")
             _process_video(
                 item["url"], cfg, state, count, args.min_sec, args.max_sec,
                 do_drive, do_schedule, ppd, captions_on, hook_on, args.force,
@@ -407,8 +467,28 @@ def main() -> None:
             processed_any = True
             break
 
+    # 2. If no new upload, auto-refill from popular queue.json until future stock hits target_stock (20)
     if not processed_any:
-        print("[auto] No new unprocessed videos found.")
+        stock_now = _count_future_scheduled_stock(state)
+        print(f"[auto] Future scheduled stock: {stock_now}/{target_stock}")
+        if stock_now < target_stock:
+            q = _load_queue()
+            for qv in q.get("videos", []):
+                qid = qv.get("video_id") or extract_video_id(qv["url"])
+                if qid in state.get("processed_videos", {}) and not args.force:
+                    continue
+                q_count = int(args.count or qv.get("clips") or count)
+                print(f"[auto] Refilling stock from queue: {qv.get('title', qid)} ({q_count} clips)")
+                _process_video(
+                    qv["url"], cfg, state, q_count, args.min_sec, args.max_sec,
+                    do_drive, do_schedule, ppd, captions_on, hook_on, args.force,
+                    out_dir, work_dir, drive_mode_ready=args.drive_ready,
+                )
+                processed_any = True
+                break
+
+    if not processed_any:
+        print("[auto] Stock is full or queue exhausted.")
 
 
 if __name__ == "__main__":

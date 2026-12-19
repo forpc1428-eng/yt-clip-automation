@@ -8,6 +8,8 @@
   ],
   "clips": {
     "default_count": 3,
+    "target_stock": 20,
+    "min_source_duration_seconds": 180,
     "min_seconds": 30,
     "max_seconds": 58,
     "ideal_min_seconds": 34,
