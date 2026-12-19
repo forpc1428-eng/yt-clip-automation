@@ -16,8 +16,8 @@
     "ideal_max_seconds": 52,
     "target_width": 1440,
     "target_height": 2560,
-    "crf": 17,
-    "preset": "fast",
+    "crf": 16,
+    "preset": "medium",
     "audio_lufs": -14,
     "audio_bitrate": "256k",
     "snap_to_cuts": true,
@@ -43,11 +43,12 @@
     "enabled": true,
     "strict_drive_first": true,
     "cache_source_in_drive": true,
-    "source_max_height": 1440,
-    "sources_subfolder": "sources",
-    "inbox_subfolder": "inbox",
-    "ready_subfolder": "ready",
-    "posted_subfolder": "posted"
+    "source_max_height": 2160,
+    "sources_subfolder": "03_Source_Cache",
+    "inbox_subfolder": "04_Inbox_Drop",
+    "ready_subfolder": "01_Ready_To_Post",
+    "posted_subfolder": "02_Published_Shorts",
+    "batches_subfolder": "05_Batches"
   },
   "youtube": {
     "category_id": "24",

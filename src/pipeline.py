@@ -172,9 +172,10 @@ def _process_video(
         if os.getenv("DRIVE_FOLDER_ID", "").strip():
             drive_client = DriveClient()
             if drive_mode_ready:
-                target_folder_id = drive_client.ensure_subfolder(cfg["drive"].get("ready_subfolder", "ready"))
+                target_folder_id = drive_client.ensure_subfolder(cfg["drive"].get("ready_subfolder", "01_Ready_To_Post"))
             else:
-                target_folder_id = drive_client.ensure_subfolder(batch_name)
+                batches_id = drive_client.ensure_subfolder(cfg["drive"].get("batches_subfolder", "05_Batches"))
+                target_folder_id = drive_client.ensure_subfolder(batch_name, parent_id=batches_id)
             drive_folder_link = drive_client.get_folder_link(target_folder_id)
 
             for clip in rendered_clips:

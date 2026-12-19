@@ -213,7 +213,7 @@ def render_smart_short(
 
     vf_parts = [f"scale={target_w}:{target_h}:flags=lanczos"]
     if visual_polish:
-        vf_parts.append("eq=contrast=1.04:saturation=1.06,unsharp=5:5:0.45:5:5:0.0")
+        vf_parts.append("eq=contrast=1.05:saturation=1.07,unsharp=5:5:0.7:5:5:0.0")
     run_cwd = None
     if ass_path and ass_path.exists():
         # Run FFmpeg with cwd=ass_path.parent so filename needs zero Windows drive-colon escaping

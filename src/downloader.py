@@ -220,15 +220,16 @@ def parse_json3_words(sub_path: Path | None) -> list[dict]:
     return deduped
 
 
-def download_full_video(video_url: str, out_path: Path, work_dir: Path, max_height: int = 1440) -> Path:
-    """Download a single high-quality video file (for Drive sources/ cache & fast multi-clipping)."""
+def download_full_video(video_url: str, out_path: Path, work_dir: Path, max_height: int = 2160) -> Path:
+    """Download highest-bitrate video source (4K -> 2K -> 1080p Enhanced Premium 616 -> 270 -> 137)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if out_path.exists() and out_path.stat().st_size > 1_000_000:
         return out_path
     fmt = (
-        f"bestvideo[height={max_height}]+bestaudio/"
-        f"bestvideo[height<={max_height}]+bestaudio/"
-        f"best[height<={max_height}]/best"
+        f"401+140-20/313+140-20/bestvideo[height=2160]+bestaudio/"
+        f"400+140-20/271+140-20/bestvideo[height=1440]+bestaudio/"
+        f"616+140-20/270+140-20/614+140-20/137+140-20/"
+        f"bestvideo[height<={max_height}]+bestaudio/best[height<={max_height}]/best"
     )
     cmd = _base_ytdlp_cmd(work_dir) + [
         "-f", fmt,
@@ -244,11 +245,11 @@ def download_full_video(video_url: str, out_path: Path, work_dir: Path, max_heig
 
 
 def download_video_section(video_url: str, start_sec: float, end_sec: float, out_path: Path, work_dir: Path) -> Path:
-    """Download a padded 2K (1440p) video section (with 1080p/2160p graceful fallback)."""
+    """Download highest-bitrate padded video section (4K -> 2K -> 1080p Premium 616 -> 270 -> 137)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     section = f"*{_fmt_hhmmss(start_sec)}-{_fmt_hhmmss(end_sec)}"
     cmd = _base_ytdlp_cmd(work_dir) + [
-        "-f", "400/271/bestvideo[height=1440]/bestvideo[height<=2160][height>=1440]/137/248/bestvideo[height<=1080]",
+        "-f", "401/313/bestvideo[height=2160]/400/271/bestvideo[height=1440]/616/270/614/137/248/bestvideo",
         "--download-sections", section,
         "--force-keyframes-at-cuts",
         "--sleep-requests", "1",
