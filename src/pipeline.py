@@ -1,0 +1,415 @@
+import argparse
+import json
+import os
+import shutil
+from pathlib import Path
+
+from .captions import build_premium_ass
+from .clipper import render_smart_short
+from .downloader import (
+    download_full_audio,
+    download_video_section,
+    fetch_latest_channel_videos,
+    fetch_video_metadata,
+    parse_json3_subtitles,
+    parse_json3_words,
+)
+from .drive_client import DriveClient
+from .notify import send_telegram
+from .picker import select_best_clips
+from .utils import (
+    ROOT_DIR,
+    extract_video_id,
+    get_tz,
+    load_config,
+    load_state,
+    parse_bool,
+    save_state,
+    slugify,
+    utc_now,
+)
+from .youtube_client import YouTubeClient, compute_next_schedule_slot
+
+
+def _process_video(
+    video_url: str,
+    cfg: dict,
+    state: dict,
+    count: int,
+    min_sec: float | None,
+    max_sec: float | None,
+    do_drive: bool,
+    do_schedule: bool,
+    posts_per_day: int | None,
+    captions_on: bool,
+    hook_on: bool,
+    force: bool,
+    output_dir: Path,
+    work_dir: Path,
+    drive_mode_ready: bool = False,
+) -> dict:
+    vid = extract_video_id(video_url)
+    if not force and vid in state.get("processed_videos", {}):
+        print(f"[skip] Already processed video {vid}")
+        return {"skipped": True, "video_id": vid}
+
+    vid_work = work_dir / vid
+    vid_work.mkdir(parents=True, exist_ok=True)
+
+    print(f"[1/6] Fetching metadata & word-level subtitles for {video_url}")
+    meta = fetch_video_metadata(video_url, vid_work)
+    entries = parse_json3_subtitles(meta.get("sub_path"))
+    words = parse_json3_words(meta.get("sub_path"))
+
+    print(f"[2/6] Downloading full English audio track ({meta['title']})")
+    audio_path = download_full_audio(video_url, vid_work, meta["video_id"])
+
+    print(f"[3/6] Picking top {count} high-retention Shorts moments (30-58s)...")
+    picked, picker_used = select_best_clips(
+        meta, entries, audio_path, cfg, count=count, min_sec=min_sec, max_sec=max_sec
+    )
+    if not picked:
+        raise RuntimeError(f"No valid clips selected for {video_url}")
+    print(f"      Selected {len(picked)} clip(s) via [{picker_used}]")
+
+    date_tag = meta.get("upload_date") or utc_now().strftime("%Y%m%d")
+    if len(date_tag) == 8:
+        date_tag = f"{date_tag[:4]}-{date_tag[4:6]}-{date_tag[6:8]}"
+    batch_name = f"{date_tag}_{slugify(meta['title'], 32)}"
+    batch_out = output_dir / batch_name
+    batch_out.mkdir(parents=True, exist_ok=True)
+
+    target_w = int(cfg["clips"].get("target_width", 1440))
+    target_h = int(cfg["clips"].get("target_height", 2560))
+
+    print(f"[4/6] Downloading 2K segments & rendering strict {target_w}x{target_h} Shorts...")
+    rendered_clips = []
+    for idx, c in enumerate(picked, start=1):
+        pad = 3.0
+        dl_start = max(0.0, c["start"] - pad)
+        dl_end = min(meta["duration"], c["end"] + pad) if meta["duration"] > 0 else c["end"] + pad
+        raw_path = vid_work / f"raw_{idx:02d}.mp4"
+        out_name = f"{idx:02d}_{c['slug']}.mp4"
+        out_path = batch_out / out_name
+
+        download_video_section(video_url, dl_start, dl_end, raw_path, vid_work)
+        local_start = c["start"] - dl_start
+        local_end = local_start + (c["end"] - c["start"])
+
+        # Generate sleek editorial ASS captions + 3s visual hook bar
+        ass_path = None
+        if captions_on or hook_on:
+            ass_file = vid_work / f"clip_{idx:02d}.ass"
+            ass_path = build_premium_ass(
+                out_ass_path=ass_file,
+                words=words,
+                clip_start=c["start"],
+                clip_end=c["end"],
+                cfg=cfg,
+                hook_text=c.get("hook_text", ""),
+                play_res_x=target_w,
+                play_res_y=target_h,
+                captions_enabled=captions_on,
+                hook_enabled=hook_on,
+            )
+
+        render_info = render_smart_short(
+            video_src=raw_path,
+            out_path=out_path,
+            start_sec=local_start,
+            end_sec=local_end,
+            cfg=cfg,
+            audio_src=audio_path,
+            audio_start_sec=c["start"],
+            ass_path=ass_path,
+        )
+        print(
+            f"      Rendered {out_name} ({render_info['duration']}s, {render_info['width']}x{render_info['height']}, "
+            f"{render_info['size_mb']} MB, captions={render_info['captions_burned']})"
+        )
+        rendered_clips.append({**c, **render_info, "filename": out_name, "source_url": video_url})
+
+    # STEP 5: STRICT DRIVE-FIRST SYNC (sync ALL clips to Drive BEFORE touching YouTube!)
+    print("[5/6] Syncing ALL clips to Google Drive first...")
+    drive_folder_link = None
+    drive_client = None
+    target_folder_id = None
+    strict_drive_first = bool(cfg.get("drive", {}).get("strict_drive_first", True))
+
+    if do_drive:
+        if os.getenv("DRIVE_FOLDER_ID", "").strip():
+            drive_client = DriveClient()
+            if drive_mode_ready:
+                target_folder_id = drive_client.ensure_subfolder(cfg["drive"].get("ready_subfolder", "ready"))
+            else:
+                target_folder_id = drive_client.ensure_subfolder(batch_name)
+            drive_folder_link = drive_client.get_folder_link(target_folder_id)
+
+            for clip in rendered_clips:
+                clip_path = Path(clip["file"])
+                drv_res = drive_client.upload_file(clip_path, target_folder_id, mime_type="video/mp4")
+                if not drv_res.get("id"):
+                    raise RuntimeError(f"Drive upload did not return file ID for {clip_path.name}")
+                clip["drive"] = drv_res
+                print(f"      Drive synced: {drv_res.get('name')} ({drv_res.get('id')})")
+        else:
+            print("      [warn] DRIVE_FOLDER_ID not set — Drive sync skipped (saved locally).")
+            if strict_drive_first and do_schedule:
+                print("      [info] strict_drive_first is on, skipping YouTube until Drive is configured.")
+                do_schedule = False
+
+    # STEP 6: Schedule to YouTube Shorts (only AFTER Drive sync completes!)
+    print("[6/6] Scheduling clips on YouTube Shorts...")
+    yt_client = None
+    tz = get_tz(cfg["schedule"].get("timezone", "Asia/Kolkata"))
+    if do_schedule:
+        if os.getenv("GOOGLE_TOKEN_B64", "").strip() or (ROOT_DIR / "token.json").exists():
+            yt_client = YouTubeClient()
+        else:
+            print("      [warn] Google OAuth token missing — skipping YouTube schedule.")
+
+    auto_cat = bool(cfg["youtube"].get("auto_category", True))
+    for clip in rendered_clips:
+        clip_path = Path(clip["file"])
+        sidecar = {
+            "title": clip["title"],
+            "description": clip["description"],
+            "tags": clip["tags"],
+            "category_id": clip.get("category_id") if auto_cat else str(cfg["youtube"].get("category_id", "24")),
+            "hook_text": clip.get("hook_text", ""),
+            "hook_score": clip.get("hook_score"),
+            "source_url": video_url,
+            "source_title": meta["title"],
+            "start": clip["start"],
+            "end": clip["end"],
+            "duration": clip["duration"],
+            "resolution": f"{clip['width']}x{clip['height']}",
+            "picker": picker_used,
+            "drive": clip.get("drive"),
+        }
+
+        if yt_client is not None:
+            slot_utc = compute_next_schedule_slot(state, cfg, posts_per_day_override=posts_per_day)
+            yt_res = yt_client.upload_scheduled_short(
+                video_path=clip_path,
+                title=clip["title"],
+                description=clip["description"],
+                tags=clip["tags"],
+                publish_at_utc=slot_utc,
+                cfg=cfg,
+                source_url=video_url,
+                category_id=sidecar["category_id"],
+            )
+            state["last_scheduled_utc"] = slot_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+            local_slot = slot_utc.astimezone(tz).strftime("%Y-%m-%d %H:%M %Z")
+            clip["youtube"] = {**yt_res, "publish_at_local": local_slot}
+            sidecar["youtube"] = clip["youtube"]
+            print(f"      Scheduled YT: {yt_res['url']} (cat={sidecar['category_id']}) @ {local_slot}")
+
+        if drive_client is not None and drive_mode_ready and target_folder_id:
+            sc_path = clip_path.with_suffix(".json")
+            sc_path.write_text(json.dumps(sidecar, indent=2, ensure_ascii=False), encoding="utf-8")
+            drive_client.upload_file(sc_path, target_folder_id, mime_type="application/json")
+
+    manifest = {
+        "video_id": meta["video_id"],
+        "source_title": meta["title"],
+        "source_url": video_url,
+        "picker": picker_used,
+        "processed_at_utc": utc_now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "drive_folder": drive_folder_link,
+        "clips": rendered_clips,
+    }
+    manifest_path = batch_out / "metadata.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    if drive_client is not None and not drive_mode_ready and target_folder_id:
+        drive_client.upload_file(manifest_path, target_folder_id, mime_type="application/json")
+
+    # Save persistent state
+    state.setdefault("processed_videos", {})[meta["video_id"]] = {
+        "title": meta["title"],
+        "processed_at_utc": manifest["processed_at_utc"],
+        "clip_count": len(rendered_clips),
+        "drive_folder": drive_folder_link,
+    }
+    state.setdefault("history", []).append({
+        "video_id": meta["video_id"],
+        "title": meta["title"],
+        "clips": len(rendered_clips),
+        "resolution": f"{target_w}x{target_h}",
+        "drive_folder": drive_folder_link,
+        "at": manifest["processed_at_utc"],
+    })
+    state["history"] = state["history"][-100:]
+    save_state(state)
+
+    # Optional Telegram alert
+    lines = [f"Clipped {len(rendered_clips)} 2K Short(s): {meta['title']}"]
+    for cl in rendered_clips:
+        yt_txt = f" | YT: {cl['youtube']['publish_at_local']}" if "youtube" in cl else ""
+        lines.append(f"- {cl['title']} ({cl['duration']}s){yt_txt}")
+    if drive_folder_link:
+        lines.append(f"Drive: {drive_folder_link}")
+    send_telegram("\n".join(lines))
+
+    shutil.rmtree(vid_work, ignore_errors=True)
+    return manifest
+
+
+def publish_from_drive_ready(cfg: dict, state: dict, limit: int | None, work_dir: Path) -> int:
+    """Pull ready .mp4 clips from Drive/ready/, schedule on YouTube, move to Drive/posted/."""
+    drive = DriveClient()
+    yt = YouTubeClient()
+    ready_id = drive.ensure_subfolder(cfg["drive"].get("ready_subfolder", "ready"))
+    posted_id = drive.ensure_subfolder(cfg["drive"].get("posted_subfolder", "posted"))
+
+    all_files = drive.list_files(ready_id)
+    videos = [f for f in all_files if f.get("name", "").lower().endswith(".mp4")]
+    json_by_stem = {
+        Path(f["name"]).stem: f for f in all_files if f.get("name", "").lower().endswith(".json")
+    }
+
+    max_uploads = int(limit or cfg["schedule"].get("posts_per_day", 3))
+    tz = get_tz(cfg["schedule"].get("timezone", "Asia/Kolkata"))
+    published = 0
+
+    for vf in videos:
+        if published >= max_uploads:
+            break
+        fid = vf["id"]
+        if fid in state.get("published_drive_files", {}):
+            continue
+
+        stem = Path(vf["name"]).stem
+        local_vid = work_dir / vf["name"]
+        drive.download_file(fid, local_vid)
+
+        meta = {}
+        sc_file = json_by_stem.get(stem)
+        if sc_file:
+            sc_local = work_dir / sc_file["name"]
+            drive.download_file(sc_file["id"], sc_local)
+            try:
+                meta = json.loads(sc_local.read_text(encoding="utf-8"))
+            except Exception:
+                meta = {}
+
+        title = meta.get("title") or stem.replace("_", " ").title()
+        desc = meta.get("description") or "Watch till the end! What do you think?"
+        tags = meta.get("tags") or ["Shorts", "MrBeast", "Trending"]
+        src_url = meta.get("source_url") or ""
+        cat_id = meta.get("category_id") or str(cfg["youtube"].get("category_id", "24"))
+
+        slot_utc = compute_next_schedule_slot(state, cfg, posts_per_day_override=max_uploads)
+        yt_res = yt.upload_scheduled_short(
+            local_vid, title, desc, tags, slot_utc, cfg, source_url=src_url, category_id=cat_id
+        )
+        state["last_scheduled_utc"] = slot_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+        state.setdefault("published_drive_files", {})[fid] = {
+            "name": vf["name"],
+            "youtube_id": yt_res["video_id"],
+            "publish_at_utc": yt_res["publish_at_utc"],
+        }
+        save_state(state)
+
+        drive.move_file(fid, ready_id, posted_id)
+        if sc_file:
+            drive.move_file(sc_file["id"], ready_id, posted_id)
+
+        local_slot = slot_utc.astimezone(tz).strftime("%Y-%m-%d %H:%M %Z")
+        print(f"[drive->yt] Scheduled {vf['name']} -> {yt_res['url']} (cat={cat_id}) @ {local_slot}")
+        send_telegram(f"Scheduled from Drive:\n{title}\n{yt_res['url']}\nPublish: {local_slot}")
+        local_vid.unlink(missing_ok=True)
+        published += 1
+
+    print(f"[drive->yt] Total scheduled this run: {published}")
+    return published
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="Smart 2K 24/7 YouTube Shorts Clipper & Scheduler")
+    p.add_argument("--mode", choices=["auto", "url", "publish-drive"], default="auto")
+    p.add_argument("--url", default="", help="Specific YouTube video URL (for --mode url)")
+    p.add_argument("--count", type=int, default=None, help="Number of clips to create")
+    p.add_argument("--min-sec", type=float, default=None, help="Min clip duration (default 30s)")
+    p.add_argument("--max-sec", type=float, default=None, help="Max clip duration (default 58s)")
+    p.add_argument("--drive", default=None, help="Sync clips to Drive first (true/false)")
+    p.add_argument("--schedule", default=None, help="Schedule clips on YouTube (true/false)")
+    p.add_argument("--captions", default=None, help="Burn premium editorial captions (true/false)")
+    p.add_argument("--hook", default=None, help="Burn 3-second top hook pill (true/false)")
+    p.add_argument("--posts-per-day", type=int, default=None, help="Override daily YouTube slots")
+    p.add_argument("--drive-ready", action="store_true", help="Upload to Drive/ready/ queue")
+    p.add_argument("--force", action="store_true", help="Re-process even if already in state.json")
+    p.add_argument("--output-dir", default=str(ROOT_DIR / "output"))
+    p.add_argument("--work-dir", default=str(ROOT_DIR / "work"))
+    args = p.parse_args()
+
+    cfg = load_config()
+    state = load_state()
+
+    do_drive = parse_bool(
+        args.drive if args.drive is not None else os.getenv("DRIVE_UPLOAD_ENABLED"),
+        default=bool(cfg["drive"].get("enabled", True)),
+    )
+    do_schedule = parse_bool(
+        args.schedule if args.schedule is not None else os.getenv("YT_SCHEDULE_ENABLED"),
+        default=bool(cfg["schedule"].get("enabled", True)),
+    )
+    captions_on = parse_bool(
+        args.captions if args.captions is not None else os.getenv("CAPTIONS_ENABLED"),
+        default=bool(cfg.get("captions", {}).get("enabled", True)),
+    )
+    hook_on = parse_bool(
+        args.hook if args.hook is not None else os.getenv("HOOK_OVERLAY_ENABLED"),
+        default=bool(cfg.get("captions", {}).get("hook_overlay", True)),
+    )
+    ppd = args.posts_per_day or int(os.getenv("POSTS_PER_DAY") or cfg["schedule"].get("posts_per_day", 3))
+    count = args.count or int(cfg["clips"].get("default_count", 3))
+
+    out_dir = Path(args.output_dir)
+    work_dir = Path(args.work_dir)
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.mode == "publish-drive":
+        publish_from_drive_ready(cfg, state, limit=ppd, work_dir=work_dir)
+        return
+
+    if args.mode == "url" or args.url.strip():
+        target_url = args.url.strip()
+        if not target_url:
+            raise SystemExit("ERROR: --url is required when --mode url")
+        _process_video(
+            target_url, cfg, state, count, args.min_sec, args.max_sec,
+            do_drive, do_schedule, ppd, captions_on, hook_on, args.force,
+            out_dir, work_dir, drive_mode_ready=args.drive_ready,
+        )
+        return
+
+    processed_any = False
+    for ch in cfg.get("channels", []):
+        cid = ch["channel_id"]
+        print(f"[auto] Checking RSS for {ch['name']} ({cid})")
+        try:
+            items = fetch_latest_channel_videos(cid, limit=5)
+        except Exception as exc:
+            print(f"[auto] RSS fetch failed for {ch['name']}: {exc}")
+            continue
+
+        for item in items:
+            if item["video_id"] in state.get("processed_videos", {}) and not args.force:
+                continue
+            print(f"[auto] New video found: {item['title']} ({item['video_id']})")
+            _process_video(
+                item["url"], cfg, state, count, args.min_sec, args.max_sec,
+                do_drive, do_schedule, ppd, captions_on, hook_on, args.force,
+                out_dir, work_dir, drive_mode_ready=args.drive_ready,
+            )
+            processed_any = True
+            break
+
+    if not processed_any:
+        print("[auto] No new unprocessed videos found.")
+
+
+if __name__ == "__main__":
+    main()

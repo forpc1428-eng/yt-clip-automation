@@ -1,0 +1,58 @@
+{
+  "channels": [
+    {
+      "name": "MrBeast",
+      "handle": "@MrBeast",
+      "channel_id": "UCX6OQ3DkcsbYNE6H8uQQuVA"
+    }
+  ],
+  "clips": {
+    "default_count": 3,
+    "min_seconds": 30,
+    "max_seconds": 58,
+    "ideal_min_seconds": 34,
+    "ideal_max_seconds": 52,
+    "target_width": 1440,
+    "target_height": 2560,
+    "crf": 17,
+    "preset": "fast",
+    "audio_lufs": -14,
+    "audio_bitrate": "256k",
+    "snap_to_cuts": true,
+    "visual_polish": true
+  },
+  "captions": {
+    "enabled": true,
+    "hook_overlay": true,
+    "hook_duration_seconds": 2.9,
+    "style": "editorial_gold",
+    "words_per_line": 4,
+    "accent_hex": "#FFD166",
+    "text_hex": "#FFFFFF"
+  },
+  "schedule": {
+    "enabled": true,
+    "timezone": "Asia/Kolkata",
+    "posts_per_day": 3,
+    "daily_slots_local": ["10:00", "15:30", "20:30"],
+    "min_lead_minutes": 30
+  },
+  "drive": {
+    "enabled": true,
+    "strict_drive_first": true,
+    "inbox_subfolder": "inbox",
+    "ready_subfolder": "ready",
+    "posted_subfolder": "posted"
+  },
+  "youtube": {
+    "category_id": "24",
+    "auto_category": true,
+    "made_for_kids": false,
+    "default_language": "en",
+    "extra_hashtags": ["#Shorts", "#MrBeast", "#Trending"],
+    "max_title_length": 70
+  },
+  "gemini": {
+    "model": "gemini-2.5-flash"
+  }
+}

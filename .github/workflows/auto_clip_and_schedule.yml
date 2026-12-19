@@ -1,0 +1,129 @@
+name: Auto Clip & Schedule (24/7)
+
+on:
+  schedule:
+    # Runs every 6 hours automatically (checks watched channels RSS for new videos)
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: "Paste ANY YouTube URL (leave blank to auto-pick latest MrBeast video)"
+        required: false
+        default: ""
+      num_clips:
+        description: "How many 2K Shorts to create"
+        required: false
+        default: "3"
+      min_sec:
+        description: "Min clip duration (seconds)"
+        required: false
+        default: "30"
+      max_sec:
+        description: "Max clip duration (seconds, <60)"
+        required: false
+        default: "58"
+      captions:
+        description: "Burn premium editorial gold captions"
+        type: boolean
+        default: true
+      hook_overlay:
+        description: "Burn sleek 3-second top hook pill"
+        type: boolean
+        default: true
+      drive_upload:
+        description: "Sync clips to Google Drive first"
+        type: boolean
+        default: true
+      yt_schedule:
+        description: "Auto-schedule clips on YouTube (3/day peak slots)"
+        type: boolean
+        default: true
+      posts_per_day:
+        description: "YouTube Shorts per day"
+        required: false
+        default: "3"
+      force:
+        description: "Re-process even if already in state.json"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yt-clip-state
+  cancel-in-progress: false
+
+jobs:
+  clip-and-schedule:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Setup Node.js (for yt-dlp JS challenges)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install FFmpeg & DejaVu fonts
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install --upgrade yt-dlp
+
+      - name: Run smart 2K clipper pipeline
+        env:
+          DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
+          GOOGLE_TOKEN_B64: ${{ secrets.GOOGLE_TOKEN_B64 }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_COOKIES_B64: ${{ secrets.YT_COOKIES_B64 }}
+          PROXY_URL: ${{ secrets.PROXY_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DRIVE_UPLOAD_ENABLED: ${{ inputs.drive_upload || 'true' }}
+          YT_SCHEDULE_ENABLED: ${{ inputs.yt_schedule || 'true' }}
+          CAPTIONS_ENABLED: ${{ inputs.captions || 'true' }}
+          HOOK_OVERLAY_ENABLED: ${{ inputs.hook_overlay || 'true' }}
+          POSTS_PER_DAY: ${{ inputs.posts_per_day || '3' }}
+          INPUT_VIDEO_URL: ${{ inputs.video_url }}
+          INPUT_NUM_CLIPS: ${{ inputs.num_clips }}
+          INPUT_MIN_SEC: ${{ inputs.min_sec }}
+          INPUT_MAX_SEC: ${{ inputs.max_sec }}
+          INPUT_FORCE: ${{ inputs.force }}
+        run: |
+          ARGS=()
+          if [ -n "$INPUT_VIDEO_URL" ]; then
+            ARGS+=(--mode url --url "$INPUT_VIDEO_URL")
+          else
+            ARGS+=(--mode auto)
+          fi
+          [ -n "$INPUT_NUM_CLIPS" ] && ARGS+=(--count "$INPUT_NUM_CLIPS")
+          [ -n "$INPUT_MIN_SEC" ] && ARGS+=(--min-sec "$INPUT_MIN_SEC")
+          [ -n "$INPUT_MAX_SEC" ] && ARGS+=(--max-sec "$INPUT_MAX_SEC")
+          [ "$INPUT_FORCE" = "true" ] && ARGS+=(--force)
+          python -u -m src.pipeline "${ARGS[@]}"
+
+      - name: Commit updated state.json
+        run: |
+          if [ -n "$(git status --porcelain state.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state.json
+            git commit -m "chore: update clip & schedule state [skip ci]"
+            git pull --rebase origin "${{ github.ref_name }}"
+            git push origin "${{ github.ref_name }}"
+          else
+            echo "state.json unchanged."
+          fi

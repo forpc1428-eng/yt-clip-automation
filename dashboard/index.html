@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YT Shorts Studio · 24/7 Control Panel</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #131722;
+      --card-2: #191f2e;
+      --border: #262e42;
+      --text: #eef1f7;
+      --muted: #929db5;
+      --accent: #ffd166;
+      --accent-2: #4f8cff;
+      --ok: #2ecc71;
+      --warn: #ff7b72;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #182036 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 22px;
+    }
+    h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+    h1 span { color: var(--accent); }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      font-size: 12px; padding: 5px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--card); color: var(--muted);
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+    .badge.ok .dot { background: var(--ok); }
+    .badge.ok { color: var(--text); border-color: #244a38; }
+
+    .grid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 18px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px; margin-bottom: 18px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+    }
+    .card h2 { font-size: 15px; font-weight: 600; margin-bottom: 14px; color: var(--text); }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    input[type="text"], input[type="number"], textarea {
+      width: 100%; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 14px; outline: none;
+    }
+    input:focus, textarea:focus { border-color: var(--accent-2); }
+    .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    .toggles { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+    .tgl {
+      display: inline-flex; align-items: center; gap: 8px; font-size: 13px;
+      background: var(--card-2); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 10px; cursor: pointer; user-select: none;
+    }
+    .tgl input { accent-color: var(--accent); width: 15px; height: 15px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    button {
+      border: 0; border-radius: 10px; padding: 11px 16px; font-size: 14px;
+      font-weight: 600; cursor: pointer; transition: transform .08s ease, opacity .15s;
+    }
+    button:active { transform: scale(0.98); }
+    button:hover { opacity: 0.92; }
+    .btn-gold { background: var(--accent); color: #121212; }
+    .btn-blue { background: var(--accent-2); color: #fff; }
+    .btn-ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+
+    .slot-list { display: grid; gap: 8px; }
+    .slot {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 12px; font-size: 13px; display: flex; justify-content: space-between;
+    }
+    .slot b { color: var(--accent); font-weight: 600; }
+
+    pre {
+      background: #080a0f; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; font-size: 12px; line-height: 1.5; color: #c7d2e8;
+      max-height: 270px; overflow-y: auto; white-space: pre-wrap; margin-top: 10px;
+    }
+    .hist-item {
+      padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px;
+      display: flex; justify-content: space-between; gap: 12px;
+    }
+    .hist-item:last-child { border-bottom: 0; }
+    .hist-item a { color: var(--accent-2); text-decoration: none; }
+    .msg { font-size: 13px; margin-top: 10px; color: var(--accent); min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>YT Shorts <span>2K Studio</span> · Control Panel</h1>
+        <div class="sub">30–58s Smart 9:16 (1440×2560) · Editorial Gold Captions · Drive-First → 3/day Auto-Schedule</div>
+      </div>
+      <div class="badges" id="badges"></div>
+    </header>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>Create / Test Custom Video</h2>
+          <label>YouTube URL (leave blank to auto-pick latest MrBeast video)</label>
+          <input type="text" id="video_url" placeholder="https://www.youtube.com/watch?v=..." />
+
+          <div class="row">
+            <div>
+              <label>Clip Count</label>
+              <input type="number" id="num_clips" min="1" max="15" value="1" />
+            </div>
+            <div>
+              <label>Min Sec (30–55)</label>
+              <input type="number" id="min_sec" min="8" max="55" value="30" />
+            </div>
+            <div>
+              <label>Max Sec (≤58)</label>
+              <input type="number" id="max_sec" min="15" max="58" value="58" />
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div>
+              <label>Posts Per Day (Auto-Schedule)</label>
+              <input type="number" id="posts_per_day" min="1" max="6" value="3" />
+            </div>
+            <div>
+              <label>Target Quality</label>
+              <input type="text" value="Strict 2K · 1440×2560 · CRF 17" disabled />
+            </div>
+          </div>
+
+          <div class="toggles">
+            <label class="tgl"><input type="checkbox" id="captions" checked /> Editorial Captions</label>
+            <label class="tgl"><input type="checkbox" id="hook" checked /> 3s Top Hook Pill</label>
+            <label class="tgl"><input type="checkbox" id="drive_upload" checked /> Sync Drive First</label>
+            <label class="tgl"><input type="checkbox" id="yt_schedule" /> Auto-Schedule YT</label>
+            <label class="tgl"><input type="checkbox" id="force" /> Force Re-clip</label>
+          </div>
+
+          <div class="actions">
+            <button class="btn-gold" onclick="runLocal()">Run Here (Test Now)</button>
+            <button class="btn-blue" onclick="dispatchCloud()">Send to GitHub 24/7 Cloud</button>
+          </div>
+          <div class="msg" id="actionMsg"></div>
+        </div>
+
+        <div class="card">
+          <h2>Live Console</h2>
+          <div class="sub" id="jobStatus">Idle</div>
+          <pre id="logs">No job started yet.</pre>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Next Auto-Schedule Slots (IST)</h2>
+          <div class="slot-list" id="slotList"></div>
+        </div>
+
+        <div class="card">
+          <h2>Defaults (`config.json`)</h2>
+          <label>Daily Slots (comma-separated, 24h IST)</label>
+          <input type="text" id="cfg_slots" />
+          <div class="row-2" style="margin-top:12px;">
+            <div>
+              <label>Default Clips / Video</label>
+              <input type="number" id="cfg_default_count" min="1" max="15" />
+            </div>
+            <div>
+              <label>YouTube Category Default</label>
+              <input type="text" id="cfg_cat" />
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn-ghost" onclick="saveConfig()">Save Defaults</button>
+          </div>
+          <div class="msg" id="cfgMsg"></div>
+        </div>
+
+        <div class="card">
+          <h2>Recent History</h2>
+          <div id="historyList"><div class="sub">No videos processed yet.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentCfg = null;
+
+    function badge(label, ok) {
+      return `<span class="badge ${ok ? 'ok' : ''}"><span class="dot"></span>${label}</span>`;
+    }
+
+    function payload() {
+      return {
+        video_url: document.getElementById('video_url').value.trim(),
+        num_clips: Number(document.getElementById('num_clips').value || 1),
+        min_sec: Number(document.getElementById('min_sec').value || 30),
+        max_sec: Number(document.getElementById('max_sec').value || 58),
+        posts_per_day: Number(document.getElementById('posts_per_day').value || 3),
+        captions: document.getElementById('captions').checked,
+        hook: document.getElementById('hook').checked,
+        drive_upload: document.getElementById('drive_upload').checked,
+        yt_schedule: document.getElementById('yt_schedule').checked,
+        force: document.getElementById('force').checked,
+      };
+    }
+
+    async function refresh() {
+      const res = await fetch('/api/status');
+      const data = await res.json();
+      const ch = data.checks;
+      document.getElementById('badges').innerHTML = [
+        badge('Google OAuth', ch.google_token),
+        badge('Drive Folder', ch.drive_folder_id),
+        badge('Gemini AI', ch.gemini_api_key),
+        badge('Cookies', ch.yt_cookies),
+        badge('GitHub Repo', ch.github_repo),
+        badge('Telegram', ch.telegram),
+      ].join('');
+
+      if (!currentCfg) {
+        currentCfg = data.config;
+        document.getElementById('cfg_slots').value = (currentCfg.schedule.daily_slots_local || []).join(', ');
+        document.getElementById('cfg_default_count').value = currentCfg.clips.default_count || 3;
+        document.getElementById('cfg_cat').value = currentCfg.youtube.category_id || '24';
+      } else {
+        currentCfg = data.config;
+      }
+
+      document.getElementById('slotList').innerHTML = (data.next_slots || []).map((s, i) =>
+        `<div class="slot"><span>Slot #${i + 1}</span><b>${s}</b></div>`
+      ).join('');
+
+      const hist = (data.state.history || []).slice().reverse().slice(0, 8);
+      document.getElementById('historyList').innerHTML = hist.length
+        ? hist.map(h => `
+            <div class="hist-item">
+              <div>
+                <div>${h.title}</div>
+                <div class="sub">${h.clips} clip(s) · ${h.resolution || '2K'}</div>
+              </div>
+              <div>${h.drive_folder ? `<a href="${h.drive_folder}" target="_blank">Drive</a>` : ''}</div>
+            </div>`).join('')
+        : '<div class="sub">No videos processed yet.</div>';
+
+      const job = data.job;
+      document.getElementById('jobStatus').textContent = job.running
+        ? `Running: ${job.command}`
+        : (job.exit_code === null ? 'Idle' : `Last finished (exit ${job.exit_code})`);
+      if (job.logs && job.logs.length) {
+        const pre = document.getElementById('logs');
+        pre.textContent = job.logs.join('\n');
+        pre.scrollTop = pre.scrollHeight;
+      }
+    }
+
+    async function runLocal() {
+      const m = document.getElementById('actionMsg');
+      m.textContent = 'Starting local render...';
+      const res = await fetch('/api/run', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload()),
+      });
+      const data = await res.json();
+      m.textContent = data.ok ? 'Running locally — watch Live Console below.' : (data.error || 'Error');
+      refresh();
+    }
+
+    async function dispatchCloud() {
+      const m = document.getElementById('actionMsg');
+      m.textContent = 'Dispatching to GitHub Actions...';
+      const res = await fetch('/api/dispatch', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload()),
+      });
+      const data = await res.json();
+      m.textContent = data.ok ? `Triggered! ${data.output}` : (data.error || 'Error');
+    }
+
+    async function saveConfig() {
+      if (!currentCfg) return;
+      const slots = document.getElementById('cfg_slots').value.split(',').map(s => s.trim()).filter(Boolean);
+      currentCfg.schedule.daily_slots_local = slots;
+      currentCfg.schedule.posts_per_day = Math.max(1, slots.length);
+      currentCfg.clips.default_count = Number(document.getElementById('cfg_default_count').value || 3);
+      currentCfg.youtube.category_id = document.getElementById('cfg_cat').value.trim() || '24';
+
+      const res = await fetch('/api/config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(currentCfg),
+      });
+      document.getElementById('cfgMsg').textContent = res.ok ? 'Saved config.json!' : 'Failed to save.';
+      refresh();
+    }
+
+    refresh();
+    setInterval(refresh, 3000);
+  </script>
+</body>
+</html>

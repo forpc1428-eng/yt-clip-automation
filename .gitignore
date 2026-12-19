@@ -1,0 +1,20 @@
+# Secrets & auth (NEVER commit these)
+.env
+credentials.json
+token.json
+cookies.txt
+*.b64
+
+# Runtime artifacts
+work/
+output/
+*.mp4
+*.m4a
+*.webm
+*.wav
+*.log
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db

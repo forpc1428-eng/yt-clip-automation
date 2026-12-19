@@ -1,0 +1,218 @@
+"""Zero-dependency local web Control Panel server for yt-clip-automation.
+
+Run:
+    python scripts/dashboard_server.py
+Then open http://127.0.0.1:8787
+"""
+import json
+import os
+import subprocess
+import sys
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from src.utils import get_tz, load_config, load_state
+from src.youtube_client import compute_next_schedule_slot
+
+DASHBOARD_HTML = ROOT / "dashboard" / "index.html"
+PORT = int(os.getenv("DASHBOARD_PORT", "8787"))
+
+_job_lock = threading.Lock()
+_job_state = {"running": False, "command": "", "exit_code": None, "logs": []}
+
+
+def _append_log(line: str) -> None:
+    with _job_lock:
+        _job_state["logs"].append(line.rstrip("\n"))
+        if len(_job_state["logs"]) > 250:
+            _job_state["logs"] = _job_state["logs"][-250:]
+
+
+def _run_local_pipeline(args: list[str]) -> None:
+    with _job_lock:
+        _job_state["running"] = True
+        _job_state["exit_code"] = None
+        _job_state["command"] = " ".join(args)
+        _job_state["logs"] = [f"$ {' '.join(args)}"]
+    try:
+        proc = subprocess.Popen(
+            args,
+            cwd=str(ROOT),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            _append_log(line)
+        rc = proc.wait()
+        with _job_lock:
+            _job_state["exit_code"] = rc
+            _job_state["logs"].append(f"[done] exit code = {rc}")
+    except Exception as exc:
+        with _job_lock:
+            _job_state["exit_code"] = -1
+            _job_state["logs"].append(f"[error] {exc}")
+    finally:
+        with _job_lock:
+            _job_state["running"] = False
+
+
+def _next_slots_preview(cfg: dict, state: dict, n: int = 9) -> list[str]:
+    tz = get_tz(cfg["schedule"].get("timezone", "Asia/Kolkata"))
+    temp = {"last_scheduled_utc": state.get("last_scheduled_utc")}
+    out = []
+    for _ in range(n):
+        dt = compute_next_schedule_slot(temp, cfg)
+        temp["last_scheduled_utc"] = dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+        out.append(dt.astimezone(tz).strftime("%a %d %b · %I:%M %p %Z"))
+    return out
+
+
+def _status_payload() -> dict:
+    cfg = load_config()
+    state = load_state()
+    checks = {
+        "credentials_json": (ROOT / "credentials.json").exists(),
+        "google_token": bool(os.getenv("GOOGLE_TOKEN_B64", "").strip()) or (ROOT / "token.json").exists(),
+        "drive_folder_id": bool(os.getenv("DRIVE_FOLDER_ID", "").strip()),
+        "gemini_api_key": bool(os.getenv("GEMINI_API_KEY", "").strip()),
+        "yt_cookies": bool(os.getenv("YT_COOKIES_B64", "").strip()) or (ROOT / "cookies.txt").exists(),
+        "github_repo": bool(os.getenv("GITHUB_REPO", "").strip()),
+        "telegram": bool(os.getenv("TELEGRAM_BOT_TOKEN", "").strip() and os.getenv("TELEGRAM_CHAT_ID", "").strip()),
+    }
+    with _job_lock:
+        job = dict(_job_state)
+    return {
+        "config": cfg,
+        "state": state,
+        "checks": checks,
+        "next_slots": _next_slots_preview(cfg, state, 9),
+        "job": job,
+    }
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _send_json(self, obj: dict, code: int = 200) -> None:
+        raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _read_body(self) -> dict:
+        ln = int(self.headers.get("Content-Length") or 0)
+        if ln <= 0:
+            return {}
+        return json.loads(self.rfile.read(ln).decode("utf-8"))
+
+    def do_GET(self) -> None:
+        if self.path in ("/", "/index.html"):
+            html = DASHBOARD_HTML.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(html)))
+            self.end_headers()
+            self.wfile.write(html)
+            return
+        if self.path == "/api/status":
+            self._send_json(_status_payload())
+            return
+        self._send_json({"error": "Not found"}, 404)
+
+    def do_POST(self) -> None:
+        try:
+            body = self._read_body()
+        except Exception as exc:
+            self._send_json({"error": f"Invalid JSON: {exc}"}, 400)
+            return
+
+        if self.path == "/api/config":
+            cfg_path = ROOT / "config.json"
+            cfg_path.write_text(json.dumps(body, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            self._send_json({"ok": True})
+            return
+
+        if self.path == "/api/run":
+            with _job_lock:
+                if _job_state["running"]:
+                    self._send_json({"error": "A job is already running"}, 409)
+                    return
+
+            url = str(body.get("video_url") or "").strip()
+            cmd = [sys.executable, "-u", "-m", "src.pipeline"]
+            if url:
+                cmd += ["--mode", "url", "--url", url]
+            else:
+                cmd += ["--mode", "auto"]
+            cmd += [
+                "--count", str(int(body.get("num_clips") or 1)),
+                "--min-sec", str(float(body.get("min_sec") or 30)),
+                "--max-sec", str(float(body.get("max_sec") or 58)),
+                "--drive", "true" if body.get("drive_upload", True) else "false",
+                "--schedule", "true" if body.get("yt_schedule", False) else "false",
+                "--captions", "true" if body.get("captions", True) else "false",
+                "--hook", "true" if body.get("hook", True) else "false",
+                "--posts-per-day", str(int(body.get("posts_per_day") or 3)),
+            ]
+            if body.get("force"):
+                cmd.append("--force")
+
+            threading.Thread(target=_run_local_pipeline, args=(cmd,), daemon=True).start()
+            self._send_json({"ok": True, "command": " ".join(cmd)})
+            return
+
+        if self.path == "/api/dispatch":
+            repo = os.getenv("GITHUB_REPO", "").strip()
+            wf = os.getenv("GITHUB_WORKFLOW_FILE", "auto_clip_and_schedule.yml").strip()
+            if not repo:
+                self._send_json({"error": "Set GITHUB_REPO in .env first (e.g. username/yt-clip-automation)"}, 400)
+                return
+
+            gh_args = [
+                "gh", "workflow", "run", wf, "--repo", repo,
+                "-f", f"video_url={str(body.get('video_url') or '').strip()}",
+                "-f", f"num_clips={int(body.get('num_clips') or 3)}",
+                "-f", f"min_sec={body.get('min_sec') or 30}",
+                "-f", f"max_sec={body.get('max_sec') or 58}",
+                "-f", f"drive_upload={'true' if body.get('drive_upload', True) else 'false'}",
+                "-f", f"yt_schedule={'true' if body.get('yt_schedule', True) else 'false'}",
+                "-f", f"captions={'true' if body.get('captions', True) else 'false'}",
+                "-f", f"hook_overlay={'true' if body.get('hook', True) else 'false'}",
+                "-f", f"posts_per_day={int(body.get('posts_per_day') or 3)}",
+                "-f", f"force={'true' if body.get('force') else 'false'}",
+            ]
+            res = subprocess.run(gh_args, capture_output=True, text=True)
+            if res.returncode != 0:
+                self._send_json({"error": res.stderr or res.stdout or "gh workflow run failed"}, 500)
+                return
+            self._send_json({"ok": True, "output": res.stdout.strip() or "Dispatched to GitHub Actions!"})
+            return
+
+        self._send_json({"error": "Not found"}, 404)
+
+    def log_message(self, format: str, *args) -> None:
+        return
+
+
+def main() -> None:
+    url = f"http://127.0.0.1:{PORT}"
+    print(f"Control Panel running at {url}")
+    if os.getenv("NO_BROWSER", "") != "1":
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+
+
+if __name__ == "__main__":
+    main()

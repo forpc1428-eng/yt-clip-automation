@@ -1,0 +1,351 @@
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import numpy as np
+
+from .utils import get_ffmpeg_exe, slugify
+
+PROMO_PATTERNS = re.compile(
+    r"\b(sponsor|prime video|streaming right now|subscribe|merch|shopmrbeast|"
+    r"feastables|beast games|click the link|link in the description|download .* app|"
+    r"type mrbeast|watch episode|trailer|shopify|honey|nordvpn|expressvpn)\b",
+    re.IGNORECASE,
+)
+
+HYPE_PATTERNS = re.compile(
+    r"\b(no+|yes+|oh+|whoa+|what|insane|crazy|wait|stop|watch out|let's go+|"
+    r"oh my god|million|thousand|eliminated|winner|won|did it|missed|hit|"
+    r"clutch|shell|boom|explode|blew up|dead|imposter|secret|twist|final|last)\b",
+    re.IGNORECASE,
+)
+
+# Valid high-performing YouTube Category IDs
+VALID_CATEGORIES = {"17", "20", "22", "23", "24", "28"}  # Sports, Gaming, People, Comedy, Entertainment, Sci&Tech
+
+
+def compute_audio_energy_per_sec(audio_path: Path | None) -> np.ndarray:
+    """Compute normalized RMS audio loudness curve at 1-second resolution using FFmpeg."""
+    if not audio_path or not audio_path.exists():
+        return np.array([], dtype=np.float32)
+
+    sr = 8000
+    cmd = [
+        get_ffmpeg_exe(), "-hide_banner", "-loglevel", "error",
+        "-i", str(audio_path),
+        "-ac", "1", "-ar", str(sr),
+        "-f", "s16le", "-",
+    ]
+    res = subprocess.run(cmd, capture_output=True)
+    if res.returncode != 0 or not res.stdout:
+        return np.array([], dtype=np.float32)
+
+    pcm = np.frombuffer(res.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+    n_sec = len(pcm) // sr
+    if n_sec <= 0:
+        return np.array([], dtype=np.float32)
+    chunks = pcm[: n_sec * sr].reshape(n_sec, sr)
+    rms = np.sqrt(np.mean(chunks ** 2, axis=1))
+    p95 = float(np.percentile(rms, 95)) or 1.0
+    return np.clip(rms / p95, 0.0, 1.5).astype(np.float32)
+
+
+def _format_transcript(entries: list[dict], max_chars: int = 32000) -> str:
+    lines = []
+    total = 0
+    for e in entries:
+        line = f"[{e['start']:.1f}s] {e['text']}"
+        if total + len(line) + 1 > max_chars:
+            break
+        lines.append(line)
+        total += len(line) + 1
+    return "\n".join(lines)
+
+
+def _guess_category(video_title: str, default_cat: str = "24") -> str:
+    t = video_title.lower()
+    if any(k in t for k in ("minecraft", "fortnite", "mario", "roblox", "gta", "video game", "cod", "call of duty", "among us")):
+        return "20"  # Gaming
+    if any(k in t for k in ("athlete", "soccer", "football", "basketball", "race", "olympic", "boxing")):
+        return "17"  # Sports
+    if any(k in t for k in ("robot", "ai ", "tech", "iphone", "experiment", "science")):
+        return "28"  # Science & Technology
+    return default_cat
+
+
+def _clean_hook(text: str, fallback: str) -> str:
+    s = re.sub(r"[^A-Za-z0-9$!?&' -]+", "", str(text or "")).strip()
+    words = s.split()[:6]
+    if len(words) >= 2:
+        return " ".join(words)
+    return fallback
+
+
+def _enforce_bounds(
+    clips: list[dict],
+    duration: float,
+    min_sec: float,
+    max_sec: float,
+    count: int,
+    default_cat: str = "24",
+) -> list[dict]:
+    """Guarantee every clip strictly obeys min_sec <= length <= max_sec and never overlaps."""
+    valid = []
+    for c in clips:
+        try:
+            start = max(0.0, float(c["start"]))
+            end = float(c["end"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if duration > 0:
+            end = min(duration - 0.2, end)
+        length = end - start
+        if length < min_sec:
+            end = start + min_sec
+            if duration > 0 and end > duration - 0.2:
+                end = duration - 0.2
+                start = max(0.0, end - min_sec)
+        elif length > max_sec:
+            end = start + max_sec
+        if (end - start) < max(3.5, min_sec - 0.5) or (end - start) >= 59.5:
+            continue
+
+        if any(not (end <= v["start"] + 1.0 or start >= v["end"] - 1.0) for v in valid):
+            continue
+
+        title = str(c.get("title") or "Wait For The Ending").strip()
+        hook = _clean_hook(c.get("hook_text"), "WAIT FOR THE END")
+        desc = str(c.get("description") or "").strip()
+        tags = c.get("tags") or ["Shorts", "MrBeast", "Viral", "Trending"]
+        if not isinstance(tags, list):
+            tags = [str(tags)]
+        cat = str(c.get("category_id") or default_cat).strip()
+        if cat not in VALID_CATEGORIES:
+            cat = default_cat
+
+        valid.append({
+            "start": round(start, 2),
+            "end": round(end, 2),
+            "duration": round(end - start, 2),
+            "hook_score": float(c.get("hook_score") or 8.0),
+            "hook_text": hook,
+            "title": title,
+            "slug": slugify(title, 36),
+            "description": desc,
+            "tags": [re.sub(r"[^A-Za-z0-9]", "", str(t)) for t in tags if str(t).strip()][:12],
+            "category_id": cat,
+            "reason": str(c.get("reason") or ""),
+        })
+        if len(valid) >= count:
+            break
+    return valid
+
+
+def _pick_with_gemini(
+    video_meta: dict,
+    entries: list[dict],
+    energy: np.ndarray,
+    cfg: dict,
+    count: int,
+    min_sec: float,
+    max_sec: float,
+) -> list[dict] | None:
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key or not entries:
+        return None
+
+    try:
+        from google import genai
+        from google.genai import types
+    except Exception:
+        return None
+
+    ideal_min = cfg["clips"].get("ideal_min_seconds", 34)
+    ideal_max = cfg["clips"].get("ideal_max_seconds", 52)
+    model_name = cfg.get("gemini", {}).get("model", "gemini-2.5-flash")
+    default_cat = str(cfg["youtube"].get("category_id", "24"))
+
+    top_peaks = []
+    if len(energy) > 10:
+        for idx in np.argsort(energy)[::-1]:
+            if len(top_peaks) >= 14:
+                break
+            if all(abs(int(idx) - p) >= 20 for p in top_peaks):
+                top_peaks.append(int(idx))
+    peaks_str = ", ".join(f"{p}s" for p in sorted(top_peaks)) or "none"
+
+    prompt = f"""You are a top 0.1% viral YouTube Shorts producer optimizing for swipe-away prevention (first 3 seconds), average percentage viewed (>100% loopability), comments, and shares.
+
+Video title: "{video_meta['title']}"
+Total duration: {video_meta['duration']:.1f}s
+Loudness/reaction peaks (seconds): {peaks_str}
+
+Pick the {count} BEST self-contained, premium viral Shorts moments from the transcript below.
+
+Strict rules:
+1. EVERY clip length MUST be strictly between {min_sec}s and {max_sec}s (NEVER < {min_sec}s, NEVER >= 59s). Ideal sweet spot: {ideal_min}s–{ideal_max}s.
+2. FIRST 3 SECONDS MUST HOOK IMMEDIATELY — start right at action, high stakes, conflict, or a shock line. Zero slow greetings or filler.
+3. End right on the payoff/reaction/twist so viewers rewatch or comment.
+4. NEVER pick sponsor reads, ads, Beast Games promos, Prime Video plugs, merch, or "click the link / subscribe" segments.
+5. Clips must NOT overlap and should come from distinct highlights across the video.
+6. Provide:
+   - `hook_text`: ultra-punchy 3-5 word scroll-stopper shown cleanly at top for the first 2.9s (e.g. "HE ALMOST LOST $250K" or "REAL MARIO KART SHELL")
+   - `title`: high-CTR curiosity-gap title (max 58 chars, truthful, NO #Shorts spam inside title)
+   - `description`: 1 crisp hook sentence + 1 short question that sparks comments (e.g. "Would you have risked that?")
+   - `tags`: 6-10 smart contextual keywords (no # symbols; mix broad reach + niche topic)
+   - `category_id`: best YouTube category ID from ["24" Entertainment, "20" Gaming, "17" Sports, "22" People & Blogs, "23" Comedy, "28" Science & Tech]
+
+Respond with ONLY a JSON array of objects with keys:
+start, end, hook_score (1-10), hook_text, title, description, tags, category_id, reason.
+
+Transcript:
+{_format_transcript(entries)}
+"""
+
+    client = genai.Client(api_key=api_key)
+    resp = client.models.generate_content(
+        model=model_name,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            temperature=0.35,
+        ),
+    )
+    data = json.loads((resp.text or "").strip())
+    if isinstance(data, dict) and "clips" in data:
+        data = data["clips"]
+    if not isinstance(data, list):
+        return None
+    data.sort(key=lambda x: float(x.get("hook_score") or 0), reverse=True)
+    return _enforce_bounds(data, video_meta["duration"], min_sec, max_sec, count, default_cat=default_cat)
+
+
+def _pick_with_rules(
+    video_meta: dict,
+    entries: list[dict],
+    energy: np.ndarray,
+    cfg: dict,
+    count: int,
+    min_sec: float,
+    max_sec: float,
+) -> list[dict]:
+    """Zero-key retention scorer using audio energy peaks + hook cues + heatmap."""
+    duration = float(video_meta.get("duration") or (entries[-1]["end"] if entries else 120.0))
+    ideal_min = float(cfg["clips"].get("ideal_min_seconds", 34))
+    ideal_max = float(cfg["clips"].get("ideal_max_seconds", 52))
+    target_len = min(max_sec, max(min_sec, (ideal_min + ideal_max) / 2.0))
+    default_cat = _guess_category(video_meta["title"], str(cfg["youtube"].get("category_id", "24")))
+
+    n = max(1, int(duration))
+    scores = np.zeros(n, dtype=np.float32)
+
+    if len(energy) > 0:
+        m = min(n, len(energy))
+        scores[:m] += energy[:m] * 2.4
+
+    for h in video_meta.get("heatmap") or []:
+        a = max(0, int(h["start_time"]))
+        b = min(n, int(h["end_time"]) + 1)
+        scores[a:b] += float(h.get("value", 0)) * 4.2
+
+    promo_mask = np.zeros(n, dtype=bool)
+    for e in entries:
+        sec = min(n - 1, max(0, int(e["start"])))
+        txt = e["text"]
+        if PROMO_PATTERNS.search(txt):
+            lo, hi = max(0, sec - 3), min(n, sec + 10)
+            promo_mask[lo:hi] = True
+            scores[lo:hi] -= 10.0
+            continue
+        scores[sec] += len(HYPE_PATTERNS.findall(txt)) * 0.8 + min(txt.count("!") + txt.count("?"), 3) * 0.55
+
+    win = max(int(min_sec), min(int(max_sec), int(round(target_len))))
+    if n <= win:
+        return _enforce_bounds([{
+            "start": 0.0,
+            "end": min(max_sec, duration),
+            "hook_score": 7.0,
+            "hook_text": "WAIT FOR THE END",
+            "title": video_meta["title"][:58],
+            "description": f"Wild moment from {video_meta['title']}. What would you do?",
+            "tags": ["Shorts", "MrBeast", "Viral", "Trending"],
+            "category_id": default_cat,
+            "reason": "full short video",
+        }], duration, min_sec, max_sec, count, default_cat=default_cat)
+
+    kernel = np.ones(win, dtype=np.float32) / win
+    win_scores = np.convolve(scores, kernel, mode="valid")
+    if n > 180:
+        win_scores[:12] -= 2.5
+        if len(win_scores) > 25:
+            win_scores[-25:] -= 4.0
+
+    # Extra boost for windows whose FIRST 4 seconds already have high energy/hype (strong hook!)
+    for s_idx in range(len(win_scores)):
+        hook_boost = float(scores[s_idx : s_idx + 4].mean()) * 0.55
+        win_scores[s_idx] += hook_boost
+
+    candidates = []
+    for s_idx in np.argsort(win_scores)[::-1]:
+        start = float(s_idx)
+        end = start + win
+        if promo_mask[s_idx : s_idx + win].mean() > 0.12:
+            continue
+        if entries:
+            near_starts = [e["start"] for e in entries if start - 2.0 <= e["start"] <= start + 2.0]
+            if near_starts:
+                start = max(0.0, min(near_starts))
+                end = min(duration - 0.2, start + win)
+
+        snippet = [e["text"] for e in entries if start <= e["start"] <= end]
+        best_line = max(snippet, key=lambda t: len(HYPE_PATTERNS.findall(t)) + t.count("!"), default="")
+        base_title = re.sub(r"\s+", " ", best_line).strip(" .,!?")
+        title = base_title[:56] if 10 <= len(base_title) <= 56 else f"{video_meta['title'][:46].strip()} | Pt {len(candidates)+1}"
+        hook_line = " ".join(title.split()[:5]).upper() if 2 <= len(title.split()) else "WAIT FOR THE END"
+
+        candidates.append({
+            "start": start,
+            "end": end,
+            "hook_score": round(float(min(9.9, max(5.0, 6.0 + win_scores[s_idx] * 0.7))), 1),
+            "hook_text": hook_line,
+            "title": title,
+            "description": f"Crazy moment from {video_meta['title']}! Would you survive this?",
+            "tags": ["Shorts", "MrBeast", "Viral", "Trending", "Challenge", "Entertainment"],
+            "category_id": default_cat,
+            "reason": "peak audio + strong 3s hook score",
+        })
+        if len(candidates) >= count * 4:
+            break
+
+    return _enforce_bounds(candidates, duration, min_sec, max_sec, count, default_cat=default_cat)
+
+
+def select_best_clips(
+    video_meta: dict,
+    entries: list[dict],
+    audio_path: Path | None,
+    cfg: dict,
+    count: int | None = None,
+    min_sec: float | None = None,
+    max_sec: float | None = None,
+) -> tuple[list[dict], str]:
+    clips_cfg = cfg["clips"]
+    n_clips = int(count or clips_cfg["default_count"])
+    mn = max(4.0, float(min_sec if min_sec is not None else clips_cfg["min_seconds"]))
+    mx = min(58.5, float(max_sec if max_sec is not None else clips_cfg["max_seconds"]))
+    if mn >= mx:
+        mn = max(4.0, mx - 5.0)
+
+    energy = compute_audio_energy_per_sec(audio_path)
+
+    try:
+        picked = _pick_with_gemini(video_meta, entries, energy, cfg, n_clips, mn, mx)
+        if picked:
+            return picked, "gemini"
+    except Exception as exc:
+        print(f"[picker] Gemini failed ({exc}); falling back to audio+transcript scorer.")
+
+    picked = _pick_with_rules(video_meta, entries, energy, cfg, n_clips, mn, mx)
+    return picked, "rules+audio"

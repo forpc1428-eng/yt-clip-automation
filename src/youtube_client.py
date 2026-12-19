@@ -1,0 +1,129 @@
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaFileUpload
+
+from .auth import load_google_credentials
+from .utils import get_tz
+
+
+def compute_next_schedule_slot(
+    state: dict,
+    cfg: dict,
+    posts_per_day_override: int | None = None,
+    now_utc: datetime | None = None,
+) -> datetime:
+    """Return the next collision-free UTC publish time honoring daily peak slots."""
+    sched = cfg["schedule"]
+    tz = get_tz(sched.get("timezone", "Asia/Kolkata"))
+    slots = list(sched.get("daily_slots_local", ["10:00", "15:30", "20:30"]))
+    ppd = int(posts_per_day_override or sched.get("posts_per_day", len(slots)))
+    ppd = max(1, min(ppd, len(slots)))
+    active_slots = sorted(slots[:ppd])
+    lead_min = int(sched.get("min_lead_minutes", 30))
+
+    now = now_utc or datetime.now(timezone.utc)
+    floor_utc = now + timedelta(minutes=lead_min)
+
+    last_raw = state.get("last_scheduled_utc")
+    if last_raw:
+        try:
+            last_dt = datetime.fromisoformat(last_raw.replace("Z", "+00:00"))
+            # Add 5 min so we strictly move to the *next* slot after last_scheduled_utc
+            candidate_floor = max(floor_utc, last_dt + timedelta(minutes=5))
+        except ValueError:
+            candidate_floor = floor_utc
+    else:
+        candidate_floor = floor_utc
+
+    local_floor = candidate_floor.astimezone(tz)
+    for day_offset in range(0, 365):
+        day = (local_floor + timedelta(days=day_offset)).date()
+        for hhmm in active_slots:
+            hh, mm = map(int, hhmm.split(":"))
+            dt_local = datetime(day.year, day.month, day.day, hh, mm, tzinfo=tz)
+            dt_utc = dt_local.astimezone(timezone.utc)
+            if dt_utc >= candidate_floor:
+                return dt_utc
+
+    return candidate_floor + timedelta(hours=4)
+
+
+def _format_title(raw_title: str, max_len: int = 70) -> str:
+    t = raw_title.strip()
+    if "#shorts" not in t.lower() and len(t) + 8 <= max_len:
+        t = f"{t} #Shorts"
+    return t[:max_len].strip()
+
+
+def _format_description(desc: str, tags: list[str], extra_hashtags: list[str], source_url: str = "") -> str:
+    parts = []
+    if desc:
+        parts.append(desc.strip())
+    if source_url:
+        parts.append(f"Full video: {source_url}")
+    hash_set = []
+    for h in extra_hashtags + [f"#{t}" for t in tags[:6]]:
+        clean = h if h.startswith("#") else f"#{h}"
+        if clean.lower() not in {x.lower() for x in hash_set}:
+            hash_set.append(clean)
+    parts.append(" ".join(hash_set))
+    return "\n\n".join(parts)
+
+
+class YouTubeClient:
+    def __init__(self):
+        creds = load_google_credentials()
+        self.service = build("youtube", "v3", credentials=creds, cache_discovery=False)
+
+    def upload_scheduled_short(
+        self,
+        video_path: Path,
+        title: str,
+        description: str,
+        tags: list[str],
+        publish_at_utc: datetime,
+        cfg: dict,
+        source_url: str = "",
+        category_id: str | None = None,
+    ) -> dict:
+        yt_cfg = cfg["youtube"]
+        final_title = _format_title(title, int(yt_cfg.get("max_title_length", 70)))
+        final_desc = _format_description(
+            description,
+            tags,
+            list(yt_cfg.get("extra_hashtags", ["#Shorts"])),
+            source_url=source_url,
+        )
+        publish_iso = publish_at_utc.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        chosen_cat = str(category_id or yt_cfg.get("category_id", "24"))
+
+        body = {
+            "snippet": {
+                "title": final_title,
+                "description": final_desc,
+                "tags": tags[:12],
+                "categoryId": chosen_cat,
+                "defaultLanguage": yt_cfg.get("default_language", "en"),
+            },
+            "status": {
+                "privacyStatus": "private",
+                "publishAt": publish_iso,
+                "selfDeclaredMadeForKids": bool(yt_cfg.get("made_for_kids", False)),
+            },
+        }
+
+        media = MediaFileUpload(str(video_path), mimetype="video/mp4", resumable=True, chunksize=8 * 1024 * 1024)
+        req = self.service.videos().insert(part="snippet,status", body=body, media_body=media)
+        resp = None
+        while resp is None:
+            _, resp = req.next_chunk()
+
+        vid_id = resp["id"]
+        return {
+            "video_id": vid_id,
+            "url": f"https://youtube.com/shorts/{vid_id}",
+            "title": final_title,
+            "publish_at_utc": publish_iso,
+        }
