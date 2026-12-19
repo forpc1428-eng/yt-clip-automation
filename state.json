@@ -1,7 +1,33 @@
 {
-  "processed_videos": {},
+  "processed_videos": {
+    "hUYP14z7zOQ": {
+      "title": "I Recreated Video Games in Real Life",
+      "processed_at_utc": "2026-12-19T13:01:42Z",
+      "clip_count": 1,
+      "drive_file_id": "18M2Irh3reRAvE53u5uDW4CjIfEhhI6gS",
+      "drive_folder": "https://drive.google.com/drive/folders/1fWVin6J-qAfJgvdyRAHdqxzKF7C8qRjo"
+    }
+  },
   "published_drive_files": {},
-  "scheduled_items": [],
-  "last_scheduled_utc": null,
-  "history": []
+  "scheduled_items": [
+    {
+      "video_id": "FypwNiouxcw",
+      "title": "Real-Life Mario Kart Gets INSANE #Shorts",
+      "url": "https://youtube.com/shorts/FypwNiouxcw",
+      "publish_at_utc": "2026-12-19T15:00:00Z",
+      "source_id": "hUYP14z7zOQ"
+    }
+  ],
+  "last_scheduled_utc": "2026-12-19T15:00:00Z",
+  "history": [
+    {
+      "video_id": "hUYP14z7zOQ",
+      "title": "Real-Life Mario Kart Gets INSANE",
+      "clips": 1,
+      "resolution": "1440x2560",
+      "drive_folder": "https://drive.google.com/drive/folders/1fWVin6J-qAfJgvdyRAHdqxzKF7C8qRjo",
+      "youtube_url": "https://youtube.com/shorts/FypwNiouxcw",
+      "at": "2026-12-19T13:01:42Z"
+    }
+  ]
 }
