@@ -280,6 +280,31 @@ def _process_video(
     if drive_client is not None and not drive_mode_ready and target_folder_id:
         drive_client.upload_file(manifest_path, target_folder_id, mime_type="application/json")
 
+    # Save rich per-clip records (Drive direct video link + YouTube schedule status) for live dashboard
+    recent = state.setdefault("recent_clips", [])
+    for cl in rendered_clips:
+        drv = cl.get("drive") or {}
+        yt = cl.get("youtube") or {}
+        recent.append({
+            "title": cl["title"],
+            "source_title": meta["title"],
+            "source_url": video_url,
+            "duration": cl["duration"],
+            "resolution": f"{cl['width']}x{cl['height']}",
+            "picker": picker_used,
+            "hook_text": cl.get("hook_text", ""),
+            "drive_saved": bool(drv.get("id")),
+            "drive_file_id": drv.get("id"),
+            "drive_file_link": drv.get("webViewLink") or (f"https://drive.google.com/file/d/{drv['id']}/view" if drv.get("id") else None),
+            "drive_folder": drive_folder_link,
+            "youtube_scheduled": bool(yt.get("video_id")),
+            "youtube_url": yt.get("url"),
+            "publish_at_utc": yt.get("publish_at_utc"),
+            "publish_at_local": yt.get("publish_at_local"),
+            "at": manifest["processed_at_utc"],
+        })
+    state["recent_clips"] = recent[-60:]
+
     # Save persistent state
     state.setdefault("processed_videos", {})[meta["video_id"]] = {
         "title": meta["title"],
