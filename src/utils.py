@@ -3,11 +3,28 @@ import json
 import os
 import re
 import shutil
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
+
+
+def retry_call(fn, retries: int = 3, base_delay: float = 2.0, label: str = "operation"):
+    """Retry transient network/API operations with exponential backoff."""
+    last_exc = None
+    for attempt in range(1, retries + 1):
+        try:
+            return fn()
+        except Exception as exc:
+            last_exc = exc
+            if attempt >= retries:
+                break
+            wait = base_delay * (2 ** (attempt - 1))
+            print(f"[retry] {label} failed (attempt {attempt}/{retries}): {str(exc)[:100]} — retrying in {wait:.0f}s")
+            time.sleep(wait)
+    raise last_exc
 
 
 def get_tz(name: str = "Asia/Kolkata"):

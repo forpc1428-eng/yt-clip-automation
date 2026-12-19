@@ -9,7 +9,7 @@ from pathlib import Path
 
 import requests
 
-from .utils import ensure_cookies_file, extract_video_id, get_ffmpeg_exe
+from .utils import ensure_cookies_file, extract_video_id, get_ffmpeg_exe, retry_call
 
 
 def _base_ytdlp_cmd(work_dir: Path) -> list[str]:
@@ -32,9 +32,12 @@ def _base_ytdlp_cmd(work_dir: Path) -> list[str]:
 
 
 def fetch_latest_channel_videos(channel_id: str, limit: int = 5) -> list[dict]:
-    """Poll free YouTube RSS feed (0 API quota!)."""
+    """Poll free YouTube RSS feed (0 API quota!) with automatic retry."""
     rss_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
-    resp = requests.get(rss_url, timeout=20, headers={"User-Agent": "Mozilla/5.0"})
+    resp = retry_call(
+        lambda: requests.get(rss_url, timeout=20, headers={"User-Agent": "Mozilla/5.0"}),
+        retries=3, base_delay=2.0, label=f"RSS {channel_id}",
+    )
     resp.raise_for_status()
 
     ns = {
@@ -247,6 +250,8 @@ def download_full_video(video_url: str, out_path: Path, work_dir: Path, max_heig
 def download_video_section(video_url: str, start_sec: float, end_sec: float, out_path: Path, work_dir: Path) -> Path:
     """Download highest-bitrate padded video section (4K -> 2K -> 1080p Premium 616 -> 270 -> 137)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    if out_path.exists() and out_path.stat().st_size > 100_000:
+        return out_path
     section = f"*{_fmt_hhmmss(start_sec)}-{_fmt_hhmmss(end_sec)}"
     cmd = _base_ytdlp_cmd(work_dir) + [
         "-f", "401/313/bestvideo[height=2160]/400/271/bestvideo[height=1440]/616/270/614/137/248/bestvideo",

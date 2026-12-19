@@ -48,6 +48,7 @@ def _process_video(
     output_dir: Path,
     work_dir: Path,
     drive_mode_ready: bool = False,
+    preloaded_meta: dict | None = None,
 ) -> dict:
     vid = extract_video_id(video_url)
     if not force and vid in state.get("processed_videos", {}):
@@ -57,8 +58,12 @@ def _process_video(
     vid_work = work_dir / vid
     vid_work.mkdir(parents=True, exist_ok=True)
 
-    print(f"[1/6] Fetching metadata & word-level subtitles for {video_url}")
-    meta = fetch_video_metadata(video_url, vid_work)
+    if preloaded_meta is not None:
+        print(f"[1/6] Reusing probed metadata & subtitles for {preloaded_meta['title']}")
+        meta = preloaded_meta
+    else:
+        print(f"[1/6] Fetching metadata & word-level subtitles for {video_url}")
+        meta = fetch_video_metadata(video_url, vid_work)
     entries = parse_json3_subtitles(meta.get("sub_path"))
     words = parse_json3_words(meta.get("sub_path"))
 
@@ -103,6 +108,8 @@ def _process_video(
                 print(f"      Downloading full {max_h}p source once & caching to Drive/sources/{cache_name}...")
                 download_full_video(video_url, local_full, vid_work, max_height=max_h)
                 drv_cache_client.upload_file(local_full, sources_id, mime_type="video/mp4")
+                keep_n = int(cfg["drive"].get("max_cached_sources", 5))
+                drv_cache_client.prune_oldest_files(sources_id, keep_newest=keep_n)
                 cached_full_src = local_full
                 print(f"      Cached source saved to Drive/sources/{cache_name}")
         except Exception as exc:
@@ -222,6 +229,11 @@ def _process_video(
         }
 
         if yt_client is not None:
+            clip_key = f"{meta['video_id']}:{clip['start']:.0f}-{clip['end']:.0f}"
+            uploaded_keys = state.setdefault("uploaded_clip_keys", {})
+            if not force and clip_key in uploaded_keys:
+                print(f"      [skip] Clip {clip_key} already uploaded -> {uploaded_keys[clip_key]}")
+                continue
             slot_utc = compute_next_schedule_slot(state, cfg, posts_per_day_override=posts_per_day)
             yt_res = yt_client.upload_scheduled_short(
                 video_path=clip_path,
@@ -234,6 +246,7 @@ def _process_video(
                 category_id=sidecar["category_id"],
             )
             state["last_scheduled_utc"] = slot_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+            uploaded_keys[clip_key] = yt_res["url"]
             state.setdefault("scheduled_items", []).append({
                 "video_id": yt_res["video_id"],
                 "title": yt_res["title"],
@@ -242,6 +255,7 @@ def _process_video(
                 "source_id": meta["video_id"],
             })
             state["scheduled_items"] = state["scheduled_items"][-200:]
+            save_state(state)
             local_slot = slot_utc.astimezone(tz).strftime("%Y-%m-%d %H:%M %Z")
             clip["youtube"] = {**yt_res, "publish_at_local": local_slot}
             sidecar["youtube"] = clip["youtube"]
@@ -476,9 +490,10 @@ def main() -> None:
             if item["video_id"] in state.get("processed_videos", {}) and not args.force:
                 continue
             try:
-                probe = fetch_video_metadata(item["url"], work_dir / "_probe")
-                shutil.rmtree(work_dir / "_probe", ignore_errors=True)
+                probe_dir = work_dir / item["video_id"]
+                probe = fetch_video_metadata(item["url"], probe_dir)
                 if probe.get("duration", 0) < min_src_dur:
+                    shutil.rmtree(probe_dir, ignore_errors=True)
                     print(f"[auto] Skipping Short/promo ({probe.get('duration')}s): {item['title']}")
                     state.setdefault("processed_videos", {})[item["video_id"]] = {
                         "title": item["title"],
@@ -496,6 +511,7 @@ def main() -> None:
                 item["url"], cfg, state, count, args.min_sec, args.max_sec,
                 do_drive, do_schedule, ppd, captions_on, hook_on, args.force,
                 out_dir, work_dir, drive_mode_ready=args.drive_ready,
+                preloaded_meta=probe,
             )
             processed_any = True
             break

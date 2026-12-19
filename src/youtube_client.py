@@ -5,7 +5,7 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
 from .auth import load_google_credentials
-from .utils import get_tz
+from .utils import get_tz, retry_call
 
 
 def compute_next_schedule_slot(
@@ -119,11 +119,15 @@ class YouTubeClient:
             },
         }
 
-        media = MediaFileUpload(str(video_path), mimetype="video/mp4", resumable=True, chunksize=8 * 1024 * 1024)
-        req = self.service.videos().insert(part="snippet,status", body=body, media_body=media)
-        resp = None
-        while resp is None:
-            _, resp = req.next_chunk()
+        def _upload():
+            media = MediaFileUpload(str(video_path), mimetype="video/mp4", resumable=True, chunksize=8 * 1024 * 1024)
+            req = self.service.videos().insert(part="snippet,status", body=body, media_body=media)
+            resp = None
+            while resp is None:
+                _, resp = req.next_chunk()
+            return resp
+
+        resp = retry_call(_upload, retries=3, base_delay=4.0, label=f"YouTube upload {video_path.name}")
 
         vid_id = resp["id"]
         return {

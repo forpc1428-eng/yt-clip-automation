@@ -112,9 +112,9 @@ def _compute_crop_centers(cap, start_frame: int, end_frame: int, orig_w: int, or
         ok, frame = cap.read()
         if not ok:
             break
-        frames_small.append(cv2.resize(frame, (320, 180), interpolation=cv2.INTER_AREA))
-        if i % 3 == 0:
-            med = cv2.resize(frame, (640, 360), interpolation=cv2.INTER_AREA)
+        frames_small.append(cv2.resize(frame, (256, 144), interpolation=cv2.INTER_AREA))
+        if i % 6 == 0:
+            med = cv2.resize(frame, (480, 270), interpolation=cv2.INTER_AREA)
             fx = _find_face_center_x(med, frontal, profile, orig_w)
             if fx is not None:
                 face_samples[i] = float(np.clip(fx, min_cx, max_cx))
@@ -230,7 +230,7 @@ def render_smart_short(
         "-map", "0:v:0", "-map", "1:a:0",
         "-vf", vf_chain,
         "-af", f"loudnorm=I={lufs}:TP=-1.5:LRA=11,afade=t=in:st=0:d=0.06,afade=t=out:st={fade_out_st:.3f}:d=0.10",
-        "-c:v", "libx264", "-preset", preset, "-crf", crf,
+        "-c:v", "libx264", "-preset", preset, "-crf", crf, "-threads", "0",
         "-pix_fmt", "yuv420p",
         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
         "-c:a", "aac", "-b:a", audio_br, "-ar", "48000",
