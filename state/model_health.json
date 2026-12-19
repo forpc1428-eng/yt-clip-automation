@@ -1,6 +1,58 @@
 {
-  "updated_at_utc": null,
-  "keys_configured": 0,
-  "healthy_models": [],
-  "results": []
+  "updated_at_utc": "2026-12-19T15:11:03Z",
+  "keys_configured": 1,
+  "healthy_models": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite"
+  ],
+  "results": [
+    {
+      "model": "gemini-flash-latest",
+      "ok": false,
+      "latency_ms": null,
+      "error": "404 NOT_FOUND. {'error': {'code': 404, 'message': 'models/gemini-flash-latest is not found for API version v1, or is not supported for generateContent. Call Mod"
+    },
+    {
+      "model": "gemini-flash-lite-latest",
+      "ok": false,
+      "latency_ms": null,
+      "error": "404 NOT_FOUND. {'error': {'code': 404, 'message': 'models/gemini-flash-lite-latest is not found for API version v1, or is not supported for generateContent. Cal"
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "ok": false,
+      "latency_ms": null,
+      "error": "504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+    },
+    {
+      "model": "gemini-3.5-flash",
+      "ok": false,
+      "latency_ms": null,
+      "error": "504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "ok": true,
+      "latency_ms": 436,
+      "error": ""
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "ok": true,
+      "latency_ms": 583,
+      "error": ""
+    },
+    {
+      "model": "gemini-3.6-flash",
+      "ok": false,
+      "latency_ms": null,
+      "error": "504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+    },
+    {
+      "model": "gemini-3.7-flash",
+      "ok": false,
+      "latency_ms": null,
+      "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again "
+    }
+  ]
 }
