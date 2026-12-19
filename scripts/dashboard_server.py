@@ -134,6 +134,44 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json({"error": f"Invalid JSON: {exc}"}, 400)
             return
 
+        if self.path == "/api/secrets":
+            # Save allowed secret keys safely to local .env AND GitHub Secrets via gh CLI
+            allowed = {"GEMINI_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "PROXY_URL", "DRIVE_FOLDER_ID"}
+            repo = os.getenv("GITHUB_REPO", "forpc1428-eng/yt-clip-automation").strip()
+            saved_env = []
+            saved_gh = []
+            errors = []
+            env_path = ROOT / ".env"
+            lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+            for k, v in body.items():
+                key = str(k).strip().upper()
+                val = str(v or "").strip()
+                if key not in allowed or not val:
+                    continue
+                # Update .env line in place or append
+                updated = False
+                for idx, ln in enumerate(lines):
+                    if ln.startswith(f"{key}="):
+                        lines[idx] = f"{key}={val}"
+                        updated = True
+                        break
+                if not updated:
+                    lines.append(f"{key}={val}")
+                os.environ[key] = val
+                saved_env.append(key)
+                if repo:
+                    res = subprocess.run(
+                        ["gh", "secret", "set", key, "--repo", repo],
+                        input=val, text=True, capture_output=True,
+                    )
+                    if res.returncode == 0:
+                        saved_gh.append(key)
+                    else:
+                        errors.append(f"{key}: {res.stderr.strip()}")
+            env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            self._send_json({"ok": not errors, "saved_env": saved_env, "saved_gh": saved_gh, "errors": errors})
+            return
+
         if self.path == "/api/config":
             cfg_path = ROOT / "config.json"
             cfg_path.write_text(json.dumps(body, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

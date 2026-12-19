@@ -192,6 +192,20 @@
         </div>
 
         <div class="card">
+          <h2>Save API Keys (Local + GitHub Secrets)</h2>
+          <label>Gemini API Key (<a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--accent-2);">Get free key ↗</a>)</label>
+          <input type="password" id="sec_gemini" placeholder="AIza..." />
+          <div class="row-2" style="margin-top:10px;">
+            <div><label>Telegram Bot Token (optional)</label><input type="password" id="sec_tg_tok" placeholder="123456:ABC..." /></div>
+            <div><label>Telegram Chat ID (optional)</label><input type="text" id="sec_tg_chat" placeholder="987654321" /></div>
+          </div>
+          <div class="actions">
+            <button class="btn-gold" onclick="saveSecrets()">Save to .env &amp; GitHub Secrets</button>
+          </div>
+          <div class="msg" id="secMsg"></div>
+        </div>
+
+        <div class="card">
           <h2>Recent History</h2>
           <div id="historyList"><div class="sub">No videos processed yet.</div></div>
         </div>
@@ -291,6 +305,29 @@
       });
       const data = await res.json();
       m.textContent = data.ok ? `Triggered! ${data.output}` : (data.error || 'Error');
+    }
+
+    async function saveSecrets() {
+      const m = document.getElementById('secMsg');
+      const payload = {
+        GEMINI_API_KEY: document.getElementById('sec_gemini').value.trim(),
+        TELEGRAM_BOT_TOKEN: document.getElementById('sec_tg_tok').value.trim(),
+        TELEGRAM_CHAT_ID: document.getElementById('sec_tg_chat').value.trim(),
+      };
+      m.textContent = 'Saving to local .env & GitHub Secrets...';
+      const res = await fetch('/api/secrets', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        m.textContent = `Saved: ${(data.saved_gh || []).join(', ') || (data.saved_env || []).join(', ')} ✅`;
+        document.getElementById('sec_gemini').value = '';
+        document.getElementById('sec_tg_tok').value = '';
+      } else {
+        m.textContent = `Partial/Error: ${(data.errors || []).join('; ')}`;
+      }
+      refresh();
     }
 
     async function saveConfig() {
