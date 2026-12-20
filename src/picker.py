@@ -322,6 +322,62 @@ def _pick_with_rules(
     return _enforce_bounds(candidates, duration, min_sec, max_sec, count, default_cat=default_cat)
 
 
+def _pick_local_with_gemini_audio(
+    video_title: str,
+    duration: float,
+    audio_path: Path,
+    cfg: dict,
+    count: int,
+    min_sec: float,
+    max_sec: float,
+) -> tuple[list[dict] | None, str | None]:
+    """Use Gemini multimodal audio understanding when clipping a local .mp4 without YouTube subs."""
+    if not get_gemini_keys() or not audio_path.exists():
+        return None, None
+    try:
+        from google import genai
+        from google.genai import types
+    except Exception:
+        return None, None
+
+    from .model_router import get_ranked_models
+    keys = get_gemini_keys()
+    models = get_ranked_models(cfg)
+    ideal_min = cfg["clips"].get("ideal_min_seconds", 34)
+    ideal_max = cfg["clips"].get("ideal_max_seconds", 52)
+    default_cat = str(cfg["youtube"].get("category_id", "24"))
+
+    prompt = f"""Listen to this video audio ("{video_title}", duration {duration:.1f}s) and pick the {count} BEST self-contained Shorts moments.
+Rules:
+1. Length strictly {min_sec}s–{max_sec}s (ideal {ideal_min}s–{ideal_max}s).
+2. First 3s must hook immediately; end on payoff/reaction.
+3. Skip sponsors/ads/outros; no overlapping clips.
+4. Return ONLY a JSON array of objects with: start, end, hook_score (1-10), hook_text (3-5 words), title (<=58 chars), description (1 sentence + question), tags (6-10 keywords), category_id, reason."""
+
+    for m in models[:4]:
+        for k in keys:
+            try:
+                client = genai.Client(api_key=k, http_options=types.HttpOptions(timeout=60000))
+                uploaded = client.files.upload(file=str(audio_path))
+                resp = client.models.generate_content(
+                    model=m,
+                    contents=[uploaded, prompt],
+                    config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.35),
+                )
+                data = json.loads((resp.text or "").strip())
+                if isinstance(data, dict) and "clips" in data:
+                    data = data["clips"]
+                if isinstance(data, list):
+                    data.sort(key=lambda x: float(x.get("hook_score") or 0), reverse=True)
+                    bounded = _enforce_bounds(data, duration, min_sec, max_sec, count, default_cat=default_cat)
+                    if bounded:
+                        return bounded, m
+            except Exception as exc:
+                print(f"      [audio-gemini] {m} failed ({str(exc)[:90]})")
+                continue
+    return None, None
+
+
 def select_best_clips(
     video_meta: dict,
     entries: list[dict],
@@ -345,6 +401,10 @@ def select_best_clips(
         if res and res[0]:
             picked, used_model = res
             return picked, f"gemini:{used_model}"
+        if not entries and audio_path is not None:
+            res_a = _pick_local_with_gemini_audio(video_meta["title"], float(video_meta.get("duration") or 0), audio_path, cfg, n_clips, mn, mx)
+            if res_a and res_a[0]:
+                return res_a[0], f"gemini-audio:{res_a[1]}"
     except Exception as exc:
         print(f"[picker] Gemini failed ({exc}); falling back to audio+transcript scorer.")
 

@@ -21,6 +21,7 @@ from .picker import select_best_clips
 from .utils import (
     ROOT_DIR,
     extract_video_id,
+    get_ffmpeg_exe,
     get_tz,
     load_config,
     load_state,
@@ -450,10 +451,164 @@ def _count_future_scheduled_stock(state: dict) -> int:
     return count
 
 
+def _process_local_video(
+    local_path: Path,
+    cfg: dict,
+    state: dict,
+    count: int,
+    min_sec: float | None,
+    max_sec: float | None,
+    do_drive: bool,
+    do_schedule: bool,
+    posts_per_day: int | None,
+    captions_on: bool,
+    hook_on: bool,
+    output_dir: Path,
+    work_dir: Path,
+    drive_mode_ready: bool = False,
+) -> dict:
+    """Clip a local .mp4/.mkv/.mov file directly (zero YouTube download needed!)."""
+    import subprocess
+    import cv2
+
+    if not local_path.exists():
+        raise FileNotFoundError(f"Local video not found: {local_path}")
+
+    cap = cv2.VideoCapture(str(local_path))
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    frames = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
+    duration = float(frames / fps) if fps > 0 else 0.0
+    cap.release()
+
+    vid = f"local_{slugify(local_path.stem, 24)}"
+    vid_work = work_dir / vid
+    vid_work.mkdir(parents=True, exist_ok=True)
+
+    print(f"[1/5] Extracting audio from local file: {local_path.name} ({duration:.1f}s)")
+    audio_path = vid_work / f"{vid}.m4a"
+    subprocess.run(
+        [get_ffmpeg_exe(), "-y", "-hide_banner", "-loglevel", "error", "-i", str(local_path), "-vn", "-c:a", "aac", "-b:a", "128k", str(audio_path)],
+        check=True,
+    )
+
+    meta = {
+        "video_id": vid,
+        "title": local_path.stem.replace("_", " ").replace("-", " ").strip() or "Highlight",
+        "duration": duration,
+        "url": "",
+        "heatmap": [],
+    }
+    print(f"[2/5] Picking top {count} high-retention Shorts moments (30-58s)...")
+    picked, picker_used = select_best_clips(meta, [], audio_path, cfg, count=count, min_sec=min_sec, max_sec=max_sec)
+    if not picked:
+        raise RuntimeError(f"No valid clips picked for {local_path.name}")
+    print(f"      Selected {len(picked)} clip(s) via [{picker_used}]")
+
+    batch_name = f"{utc_now().strftime('%Y-%m-%d')}_{slugify(meta['title'], 32)}"
+    batch_out = output_dir / batch_name
+    batch_out.mkdir(parents=True, exist_ok=True)
+    target_w = int(cfg["clips"].get("target_width", 1440))
+    target_h = int(cfg["clips"].get("target_height", 2560))
+
+    print(f"[3/5] Rendering strict {target_w}x{target_h} Shorts...")
+    rendered_clips = []
+    for idx, c in enumerate(picked, start=1):
+        out_name = f"{idx:02d}_{c['slug']}.mp4"
+        out_path = batch_out / out_name
+        ass_path = None
+        if hook_on:
+            ass_path = build_premium_ass(
+                out_ass_path=vid_work / f"clip_{idx:02d}.ass",
+                words=[],
+                clip_start=c["start"],
+                clip_end=c["end"],
+                cfg=cfg,
+                hook_text=c.get("hook_text", ""),
+                play_res_x=target_w,
+                play_res_y=target_h,
+                captions_enabled=False,
+                hook_enabled=hook_on,
+            )
+        info = render_smart_short(
+            video_src=local_path,
+            out_path=out_path,
+            start_sec=c["start"],
+            end_sec=c["end"],
+            cfg=cfg,
+            audio_src=audio_path,
+            audio_start_sec=c["start"],
+            ass_path=ass_path,
+        )
+        print(f"      Rendered {out_name} ({info['duration']}s, {info['size_mb']} MB)")
+        rendered_clips.append({**c, **info, "filename": out_name, "source_url": ""})
+
+    print("[4/5] Syncing ALL clips to Google Drive first...")
+    drive_folder_link = None
+    drive_client = None
+    target_folder_id = None
+    if do_drive and os.getenv("DRIVE_FOLDER_ID", "").strip():
+        drive_client = DriveClient()
+        if drive_mode_ready:
+            target_folder_id = drive_client.ensure_subfolder(cfg["drive"].get("ready_subfolder", "01_Ready_To_Post"))
+        else:
+            batches_id = drive_client.ensure_subfolder(cfg["drive"].get("batches_subfolder", "05_Batches"))
+            target_folder_id = drive_client.ensure_subfolder(batch_name, parent_id=batches_id)
+        drive_folder_link = drive_client.get_folder_link(target_folder_id)
+        for cl in rendered_clips:
+            drv_res = drive_client.upload_file(Path(cl["file"]), target_folder_id, mime_type="video/mp4")
+            cl["drive"] = drv_res
+            print(f"      Drive synced: {drv_res.get('name')} ({drv_res.get('id')})")
+
+    print("[5/5] Scheduling on YouTube (if enabled)...")
+    yt_client = YouTubeClient() if (do_schedule and (os.getenv("GOOGLE_TOKEN_B64", "").strip() or (ROOT_DIR / "token.json").exists())) else None
+    tz = get_tz(cfg["schedule"].get("timezone", "Asia/Kolkata"))
+    for cl in rendered_clips:
+        sidecar = {
+            "title": cl["title"], "description": cl["description"], "tags": cl["tags"],
+            "category_id": cl.get("category_id", "24"), "hook_text": cl.get("hook_text", ""),
+            "duration": cl["duration"], "picker": picker_used, "drive": cl.get("drive"),
+        }
+        if yt_client is not None:
+            slot_utc = compute_next_schedule_slot(state, cfg, posts_per_day_override=posts_per_day)
+            try:
+                yt_res = yt_client.upload_scheduled_short(
+                    Path(cl["file"]), cl["title"], cl["description"], cl["tags"],
+                    slot_utc, cfg, category_id=sidecar["category_id"],
+                )
+                state["last_scheduled_utc"] = slot_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+                state.setdefault("scheduled_items", []).append({
+                    "video_id": yt_res["video_id"], "title": yt_res["title"],
+                    "url": yt_res["url"], "publish_at_utc": yt_res["publish_at_utc"], "source_id": vid,
+                })
+                save_state(state)
+                cl["youtube"] = {**yt_res, "publish_at_local": slot_utc.astimezone(tz).strftime("%Y-%m-%d %H:%M %Z")}
+                print(f"      Scheduled YT: {yt_res['url']} @ {cl['youtube']['publish_at_local']}")
+            except Exception as exc:
+                if "uploadLimitExceeded" in str(exc) and drive_client is not None:
+                    print("      [warn] YouTube daily limit hit — queuing clip to Drive/01_Ready_To_Post/")
+                    ready_id = drive_client.ensure_subfolder(cfg["drive"].get("ready_subfolder", "01_Ready_To_Post"))
+                    drive_client.upload_file(Path(cl["file"]), ready_id, mime_type="video/mp4")
+                    sc_p = Path(cl["file"]).with_suffix(".json")
+                    sc_p.write_text(json.dumps(sidecar, indent=2), encoding="utf-8")
+                    drive_client.upload_file(sc_p, ready_id, mime_type="application/json")
+                    yt_client = None
+                else:
+                    raise
+        if drive_client is not None and drive_mode_ready and target_folder_id:
+            sc_p = Path(cl["file"]).with_suffix(".json")
+            sc_p.write_text(json.dumps(sidecar, indent=2), encoding="utf-8")
+            drive_client.upload_file(sc_p, target_folder_id, mime_type="application/json")
+
+    save_state(state)
+    shutil.rmtree(vid_work, ignore_errors=True)
+    return {"clips": rendered_clips, "drive_folder": drive_folder_link}
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="Smart 2K 24/7 YouTube Shorts Clipper & Scheduler")
-    p.add_argument("--mode", choices=["auto", "url", "publish-drive"], default="auto")
+    p.add_argument("--mode", choices=["auto", "url", "local", "publish-drive"], default="auto")
     p.add_argument("--url", default="", help="Specific YouTube video URL (for --mode url)")
+    p.add_argument("--local-file", default="", help="Path to local .mp4/.mov/.mkv file (for --mode local)")
     p.add_argument("--count", type=int, default=None, help="Number of clips to create")
     p.add_argument("--min-sec", type=float, default=None, help="Min clip duration (default 30s)")
     p.add_argument("--max-sec", type=float, default=None, help="Max clip duration (default 58s)")
@@ -496,6 +651,15 @@ def main() -> None:
 
     if args.mode == "publish-drive":
         publish_from_drive_ready(cfg, state, limit=ppd, work_dir=work_dir)
+        return
+
+    if args.mode == "local" or args.local_file.strip():
+        lp = Path(args.local_file.strip().strip('"'))
+        _process_local_video(
+            lp, cfg, state, count, args.min_sec, args.max_sec,
+            do_drive, do_schedule, ppd, captions_on, hook_on,
+            out_dir, work_dir, drive_mode_ready=args.drive_ready,
+        )
         return
 
     if args.mode == "url" or args.url.strip():

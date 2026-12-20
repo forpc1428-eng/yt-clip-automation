@@ -114,8 +114,11 @@
       <div>
         <div class="card">
           <h2>Create / Test Custom Video</h2>
-          <label>YouTube URL (leave blank to auto-pick latest MrBeast video)</label>
+          <label>YouTube URL (works directly from your PC IP — leave blank for auto-next)</label>
           <input type="text" id="video_url" placeholder="https://www.youtube.com/watch?v=..." />
+          <label style="margin-top:10px;">OR Pick Local Video File (.mp4 on Desktop / Downloads / inbox)</label>
+          <input type="text" id="local_file" list="localVideoList" placeholder="Optional: C:\Users\vedan\Desktop\video.mp4" />
+          <datalist id="localVideoList"></datalist>
 
           <div class="row">
             <div>
@@ -147,7 +150,8 @@
             <label class="tgl"><input type="checkbox" id="captions" checked /> Editorial Captions</label>
             <label class="tgl"><input type="checkbox" id="hook" checked /> 3s Top Hook Pill</label>
             <label class="tgl"><input type="checkbox" id="drive_upload" checked /> Sync Drive First</label>
-            <label class="tgl"><input type="checkbox" id="yt_schedule" /> Auto-Schedule YT</label>
+            <label class="tgl"><input type="checkbox" id="drive_ready" checked /> Queue to 01_Ready_To_Post</label>
+            <label class="tgl"><input type="checkbox" id="yt_schedule" /> YT Schedule Now</label>
             <label class="tgl"><input type="checkbox" id="force" /> Force Re-clip</label>
           </div>
 
@@ -223,6 +227,7 @@
     function payload() {
       return {
         video_url: document.getElementById('video_url').value.trim(),
+        local_file: document.getElementById('local_file').value.trim(),
         num_clips: Number(document.getElementById('num_clips').value || 1),
         min_sec: Number(document.getElementById('min_sec').value || 30),
         max_sec: Number(document.getElementById('max_sec').value || 58),
@@ -230,6 +235,7 @@
         captions: document.getElementById('captions').checked,
         hook: document.getElementById('hook').checked,
         drive_upload: document.getElementById('drive_upload').checked,
+        drive_ready: document.getElementById('drive_ready').checked,
         yt_schedule: document.getElementById('yt_schedule').checked,
         force: document.getElementById('force').checked,
       };
@@ -257,6 +263,10 @@
         currentCfg = data.config;
       }
 
+      const dl = document.getElementById('localVideoList');
+      if (dl && data.local_videos) {
+        dl.innerHTML = data.local_videos.map(p => `<option value="${p}"></option>`).join('');
+      }
       document.getElementById('slotList').innerHTML = (data.next_slots || []).map((s, i) =>
         `<div class="slot"><span>Slot #${i + 1}</span><b>${s}</b></div>`
       ).join('');

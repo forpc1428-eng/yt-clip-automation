@@ -89,11 +89,18 @@ def _status_payload() -> dict:
     }
     with _job_lock:
         job = dict(_job_state)
+    local_videos = []
+    for search_dir in (ROOT / "inbox", Path.home() / "Desktop", Path.home() / "Downloads"):
+        if search_dir.exists():
+            for ext in ("*.mp4", "*.mov", "*.mkv", "*.webm"):
+                for p in sorted(search_dir.glob(ext)):
+                    local_videos.append(str(p))
     return {
         "config": cfg,
         "state": state,
         "checks": checks,
         "next_slots": _next_slots_preview(cfg, state, 9),
+        "local_videos": local_videos[:40],
         "job": job,
     }
 
@@ -184,12 +191,17 @@ class Handler(BaseHTTPRequestHandler):
                     self._send_json({"error": "A job is already running"}, 409)
                     return
 
+            local_file = str(body.get("local_file") or "").strip()
             url = str(body.get("video_url") or "").strip()
             cmd = [sys.executable, "-u", "-m", "src.pipeline"]
-            if url:
+            if local_file:
+                cmd += ["--mode", "local", "--local-file", local_file]
+            elif url:
                 cmd += ["--mode", "url", "--url", url]
             else:
                 cmd += ["--mode", "auto"]
+            if body.get("drive_ready"):
+                cmd.append("--drive-ready")
             cmd += [
                 "--count", str(int(body.get("num_clips") or 1)),
                 "--min-sec", str(float(body.get("min_sec") or 30)),
