@@ -235,31 +235,43 @@ def _process_video(
                 print(f"      [skip] Clip {clip_key} already uploaded -> {uploaded_keys[clip_key]}")
                 continue
             slot_utc = compute_next_schedule_slot(state, cfg, posts_per_day_override=posts_per_day)
-            yt_res = yt_client.upload_scheduled_short(
-                video_path=clip_path,
-                title=clip["title"],
-                description=clip["description"],
-                tags=clip["tags"],
-                publish_at_utc=slot_utc,
-                cfg=cfg,
-                source_url=video_url,
-                category_id=sidecar["category_id"],
-            )
-            state["last_scheduled_utc"] = slot_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
-            uploaded_keys[clip_key] = yt_res["url"]
-            state.setdefault("scheduled_items", []).append({
-                "video_id": yt_res["video_id"],
-                "title": yt_res["title"],
-                "url": yt_res["url"],
-                "publish_at_utc": yt_res["publish_at_utc"],
-                "source_id": meta["video_id"],
-            })
-            state["scheduled_items"] = state["scheduled_items"][-200:]
-            save_state(state)
-            local_slot = slot_utc.astimezone(tz).strftime("%Y-%m-%d %H:%M %Z")
-            clip["youtube"] = {**yt_res, "publish_at_local": local_slot}
-            sidecar["youtube"] = clip["youtube"]
-            print(f"      Scheduled YT: {yt_res['url']} (cat={sidecar['category_id']}) @ {local_slot}")
+            try:
+                yt_res = yt_client.upload_scheduled_short(
+                    video_path=clip_path,
+                    title=clip["title"],
+                    description=clip["description"],
+                    tags=clip["tags"],
+                    publish_at_utc=slot_utc,
+                    cfg=cfg,
+                    source_url=video_url,
+                    category_id=sidecar["category_id"],
+                )
+                state["last_scheduled_utc"] = slot_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+                uploaded_keys[clip_key] = yt_res["url"]
+                state.setdefault("scheduled_items", []).append({
+                    "video_id": yt_res["video_id"],
+                    "title": yt_res["title"],
+                    "url": yt_res["url"],
+                    "publish_at_utc": yt_res["publish_at_utc"],
+                    "source_id": meta["video_id"],
+                })
+                state["scheduled_items"] = state["scheduled_items"][-200:]
+                save_state(state)
+                local_slot = slot_utc.astimezone(tz).strftime("%Y-%m-%d %H:%M %Z")
+                clip["youtube"] = {**yt_res, "publish_at_local": local_slot}
+                sidecar["youtube"] = clip["youtube"]
+                print(f"      Scheduled YT: {yt_res['url']} (cat={sidecar['category_id']}) @ {local_slot}")
+            except Exception as exc:
+                if "uploadLimitExceeded" in str(exc) and drive_client is not None:
+                    print("      [warn] YouTube channel daily uploadLimitExceeded — saving clip to Drive/01_Ready_To_Post/ for automatic 3/day queue!")
+                    ready_id = drive_client.ensure_subfolder(cfg["drive"].get("ready_subfolder", "01_Ready_To_Post"))
+                    drive_client.upload_file(clip_path, ready_id, mime_type="video/mp4")
+                    sc_path = clip_path.with_suffix(".json")
+                    sc_path.write_text(json.dumps(sidecar, indent=2, ensure_ascii=False), encoding="utf-8")
+                    drive_client.upload_file(sc_path, ready_id, mime_type="application/json")
+                    yt_client = None  # Stop further YT attempts this run; remaining clips queue to Drive
+                else:
+                    raise
 
         if drive_client is not None and drive_mode_ready and target_folder_id:
             sc_path = clip_path.with_suffix(".json")
