@@ -319,20 +319,20 @@ class Handler(BaseHTTPRequestHandler):
             batch_file = ROOT / "work" / "batch_urls.txt"
             batch_file.parent.mkdir(parents=True, exist_ok=True)
             batch_file.write_text("\n".join(raw_urls) + "\n", encoding="utf-8")
-            cache_cmd = [sys.executable, "-u", "-m", "src.pipeline", "--mode", "cache-drive", "--urls-file", str(batch_file)]
-            gh_args = [
-                "gh", "workflow", "run", wf, "--repo", repo,
-                "-f", "mode=cloud-batch",
-                "-f", f"num_clips={int(body.get('num_clips') or 30)}",
-                "-f", f"min_sec={body.get('min_sec') or 30}",
-                "-f", f"max_sec={body.get('max_sec') or 58}",
-                "-f", "drive_upload=true",
-                "-f", f"yt_schedule={'true' if body.get('yt_schedule', True) else 'false'}",
-                "-f", f"captions={'true' if body.get('captions', True) else 'false'}",
-                "-f", f"hook_overlay={'true' if body.get('hook', True) else 'false'}",
-                "-f", f"posts_per_day={int(body.get('posts_per_day') or 3)}",
+            cache_cmd = [
+                sys.executable, "-u", "-m", "src.pipeline",
+                "--mode", "cache-drive",
+                "--urls-file", str(batch_file),
+                "--trigger-cloud",
+                "--total-clips", str(int(body.get("num_clips") or 30)),
+                "--min-sec", str(float(body.get("min_sec") or 30)),
+                "--max-sec", str(float(body.get("max_sec") or 58)),
+                "--schedule", "true" if body.get("yt_schedule", True) else "false",
+                "--captions", "true" if body.get("captions", True) else "false",
+                "--hook", "true" if body.get("hook", True) else "false",
+                "--posts-per-day", str(int(body.get("posts_per_day") or 3)),
             ]
-            threading.Thread(target=_run_local_pipeline, args=(cache_cmd, gh_args), daemon=True).start()
+            threading.Thread(target=_run_local_pipeline, args=(cache_cmd,), daemon=True).start()
             self._send_json({"ok": True, "count": len(raw_urls)})
             return
 

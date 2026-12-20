@@ -2,8 +2,8 @@ name: Auto Clip & Schedule (24/7)
 
 on:
   schedule:
-    # Runs every 6 hours automatically (checks watched channels RSS for new videos)
-    - cron: "0 */6 * * *"
+    # Runs every 30 minutes 24/7: publishes 3/day from Drive + auto-clips any new videos in Drive/03_Source_Cache/
+    - cron: "*/30 * * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -109,22 +109,27 @@ jobs:
           INPUT_MAX_SEC: ${{ inputs.max_sec }}
           INPUT_FORCE: ${{ inputs.force }}
         run: |
-          ARGS=()
-          if [ "$INPUT_MODE" = "cloud-batch" ]; then
-            ARGS+=(--mode cloud-batch --total-clips "${INPUT_NUM_CLIPS:-30}")
-          elif [ "$INPUT_MODE" = "publish-drive" ]; then
-            ARGS+=(--mode publish-drive)
-          elif [ -n "$INPUT_VIDEO_URL" ]; then
-            ARGS+=(--mode url --url "$INPUT_VIDEO_URL")
-            [ -n "$INPUT_NUM_CLIPS" ] && ARGS+=(--count "$INPUT_NUM_CLIPS")
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            python -u -m src.pipeline --mode publish-drive || true
+            python -u -m src.pipeline --mode cloud-batch --total-clips 10 --stock-target 30
           else
-            ARGS+=(--mode auto)
-            [ -n "$INPUT_NUM_CLIPS" ] && ARGS+=(--count "$INPUT_NUM_CLIPS")
+            ARGS=()
+            if [ "$INPUT_MODE" = "cloud-batch" ]; then
+              ARGS+=(--mode cloud-batch --total-clips "${INPUT_NUM_CLIPS:-30}")
+            elif [ "$INPUT_MODE" = "publish-drive" ]; then
+              ARGS+=(--mode publish-drive)
+            elif [ -n "$INPUT_VIDEO_URL" ]; then
+              ARGS+=(--mode url --url "$INPUT_VIDEO_URL")
+              [ -n "$INPUT_NUM_CLIPS" ] && ARGS+=(--count "$INPUT_NUM_CLIPS")
+            else
+              ARGS+=(--mode auto)
+              [ -n "$INPUT_NUM_CLIPS" ] && ARGS+=(--count "$INPUT_NUM_CLIPS")
+            fi
+            [ -n "$INPUT_MIN_SEC" ] && ARGS+=(--min-sec "$INPUT_MIN_SEC")
+            [ -n "$INPUT_MAX_SEC" ] && ARGS+=(--max-sec "$INPUT_MAX_SEC")
+            [ "$INPUT_FORCE" = "true" ] && ARGS+=(--force)
+            python -u -m src.pipeline "${ARGS[@]}"
           fi
-          [ -n "$INPUT_MIN_SEC" ] && ARGS+=(--min-sec "$INPUT_MIN_SEC")
-          [ -n "$INPUT_MAX_SEC" ] && ARGS+=(--max-sec "$INPUT_MAX_SEC")
-          [ "$INPUT_FORCE" = "true" ] && ARGS+=(--force)
-          python -u -m src.pipeline "${ARGS[@]}"
 
       - name: Commit updated state.json
         run: |

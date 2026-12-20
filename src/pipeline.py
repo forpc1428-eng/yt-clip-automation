@@ -624,8 +624,15 @@ def _process_local_video(
     return {"clips": rendered_clips, "drive_folder": drive_folder_link}
 
 
-def cache_sources_to_drive(urls: list[str], cfg: dict, work_dir: Path) -> int:
+def cache_sources_to_drive(
+    urls: list[str],
+    cfg: dict,
+    work_dir: Path,
+    on_first_ready_cmd: list[str] | None = None,
+) -> int:
     """Download all YouTube URLs locally once and upload video + metadata/words to Drive/03_Source_Cache/."""
+    import subprocess as _sp
+
     clean_urls = [u.strip() for u in urls if u.strip()]
     if not clean_urls:
         raise SystemExit("ERROR: No URLs provided for cache-drive.")
@@ -636,6 +643,7 @@ def cache_sources_to_drive(urls: list[str], cfg: dict, work_dir: Path) -> int:
     sources_id = drv.ensure_subfolder(cfg["drive"].get("sources_subfolder", "03_Source_Cache"))
     max_h = int(cfg["drive"].get("source_max_height", 2160))
     cached = 0
+    cloud_triggered = False
 
     for idx, u in enumerate(clean_urls, start=1):
         print(f"\n[cache-drive {idx}/{len(clean_urls)}] Preparing {u}")
@@ -671,6 +679,14 @@ def cache_sources_to_drive(urls: list[str], cfg: dict, work_dir: Path) -> int:
                 drv.upload_file(local_meta, sources_id, mime_type="application/json")
                 print(f"      Saved {meta_name} ({len(words)} words) to Drive!")
             cached += 1
+            if on_first_ready_cmd and not cloud_triggered:
+                cloud_triggered = True
+                print("[cloud] First video is in Drive! Triggering GitHub Cloud immediately while remaining videos download...")
+                res = _sp.run(on_first_ready_cmd, cwd=str(ROOT_DIR), capture_output=True, text=True)
+                if res.returncode == 0:
+                    print(f"[cloud] Cloud job started! {res.stdout.strip()}")
+                else:
+                    print(f"[cloud warn] Could not trigger cloud yet: {res.stderr.strip() or res.stdout.strip()}")
         except Exception as exc:
             print(f"[cache-drive warn] Skipped {u}: {exc}")
         finally:
@@ -693,6 +709,7 @@ def run_cloud_batch_from_drive(
     hook_on: bool,
     out_dir: Path,
     work_dir: Path,
+    stock_target: int = 0,
 ) -> int:
     """Round-robin clip & schedule total_clips Shorts directly from Drive/03_Source_Cache/ (zero YouTube calls)."""
     if not os.getenv("DRIVE_FOLDER_ID", "").strip():
@@ -702,7 +719,20 @@ def run_cloud_batch_from_drive(
     sources_id = drv.ensure_subfolder(cfg["drive"].get("sources_subfolder", "03_Source_Cache"))
     video_files = drv.list_files(sources_id, mime_prefix="video/")
     if not video_files:
-        raise SystemExit("ERROR: No cached videos found in Drive/03_Source_Cache/. Run PC Cache->Drive first.")
+        print("[cloud-batch] No cached videos in Drive/03_Source_Cache/ yet.")
+        return 0
+
+    if stock_target > 0:
+        ready_id = drv.ensure_subfolder(cfg["drive"].get("ready_subfolder", "01_Ready_To_Post"))
+        ready_videos = drv.list_files(ready_id, mime_prefix="video/")
+        if len(ready_videos) >= stock_target:
+            print(f"[cloud-batch] Stock already full ({len(ready_videos)}/{stock_target} in 01_Ready_To_Post); skipping.")
+            return 0
+        total_clips = min(total_clips, stock_target - len(ready_videos))
+
+    # Prioritize newly uploaded videos (0 clips made so far) before already-clipped ones
+    clip_ranges = state.get("video_clip_ranges", {})
+    video_files.sort(key=lambda vf: len(clip_ranges.get(Path(vf["name"]).stem, [])))
 
     cache_dir = work_dir / "cloud_cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -806,7 +836,9 @@ def main() -> None:
     p.add_argument("--mode", choices=["auto", "url", "batch", "cache-drive", "cloud-batch", "local", "publish-drive"], default="auto")
     p.add_argument("--url", default="", help="Specific YouTube video URL (for --mode url)")
     p.add_argument("--urls-file", default="", help="Path to text file with 1 YouTube URL per line (for --mode batch)")
-    p.add_argument("--total-clips", type=int, default=20, help="Total Shorts to produce in --mode batch")
+    p.add_argument("--total-clips", type=int, default=20, help="Total Shorts to produce in --mode batch/cloud-batch")
+    p.add_argument("--stock-target", type=int, default=0, help="If >0 in cloud-batch, top up 01_Ready_To_Post up to this count")
+    p.add_argument("--trigger-cloud", action="store_true", help="In cache-drive, trigger GitHub Cloud as soon as first video is in Drive")
     p.add_argument("--local-file", default="", help="Path to local .mp4/.mov/.mkv file (for --mode local)")
     p.add_argument("--count", type=int, default=None, help="Number of clips to create")
     p.add_argument("--min-sec", type=float, default=None, help="Min clip duration (default 30s)")
@@ -857,13 +889,30 @@ def main() -> None:
         if not uf.exists():
             raise SystemExit(f"ERROR: urls-file not found: {uf}")
         url_list = [ln.strip() for ln in uf.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#")]
-        cache_sources_to_drive(url_list, cfg, work_dir)
+        on_first = None
+        if args.trigger_cloud and os.getenv("GITHUB_REPO", "").strip():
+            repo = os.getenv("GITHUB_REPO", "").strip()
+            wf = os.getenv("GITHUB_WORKFLOW_FILE", "auto_clip_and_schedule.yml").strip()
+            on_first = [
+                "gh", "workflow", "run", wf, "--repo", repo,
+                "-f", "mode=cloud-batch",
+                "-f", f"num_clips={args.total_clips}",
+                "-f", f"min_sec={args.min_sec or 30}",
+                "-f", f"max_sec={args.max_sec or 58}",
+                "-f", "drive_upload=true",
+                "-f", f"yt_schedule={'true' if do_schedule else 'false'}",
+                "-f", f"captions={'true' if captions_on else 'false'}",
+                "-f", f"hook_overlay={'true' if hook_on else 'false'}",
+                "-f", f"posts_per_day={ppd}",
+            ]
+        cache_sources_to_drive(url_list, cfg, work_dir, on_first_ready_cmd=on_first)
         return
 
     if args.mode == "cloud-batch":
         run_cloud_batch_from_drive(
             args.total_clips, cfg, state, args.min_sec, args.max_sec,
             do_drive, do_schedule, ppd, captions_on, hook_on, out_dir, work_dir,
+            stock_target=args.stock_target,
         )
         return
 
