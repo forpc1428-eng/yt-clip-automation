@@ -106,7 +106,7 @@ def _process_video(
                 print(f"      Reusing cached source from Drive/sources/{cache_name} (zero YouTube download!)")
                 drv_cache_client.download_file(found_cached["id"], local_full)
                 cached_full_src = local_full
-            elif count >= 2:
+            else:
                 max_h = int(cfg["drive"].get("source_max_height", 1440))
                 print(f"      Downloading full {max_h}p source once & caching to Drive/sources/{cache_name}...")
                 download_full_video(video_url, local_full, vid_work, max_height=max_h, audio_format_id=meta.get("en_audio_format_id"))
