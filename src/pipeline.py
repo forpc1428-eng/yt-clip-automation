@@ -791,8 +791,17 @@ def _fmt_eta(seconds: float) -> str:
     return f"{m}m {s:02d}s" if m else f"{s}s"
 
 
-def download_urls_to_inbox(urls: list[str], cfg: dict, work_dir: Path, inbox_dir: Path) -> int:
-    """Download all YouTube URLs fast into inbox/ with live progress and companion metadata."""
+def download_urls_to_inbox(
+    urls: list[str],
+    cfg: dict,
+    work_dir: Path,
+    inbox_dir: Path,
+    max_height_override: int | None = None,
+) -> int:
+    """Download all YouTube URLs fast into inbox/ in parallel with resumable Drive uploads."""
+    import queue as _queue
+    import threading as _threading
+
     clean_urls = [u.strip() for u in urls if u.strip()]
     if not clean_urls:
         raise SystemExit("ERROR: No YouTube URLs provided.")
@@ -800,8 +809,27 @@ def download_urls_to_inbox(urls: list[str], cfg: dict, work_dir: Path, inbox_dir
     inbox_dir.mkdir(parents=True, exist_ok=True)
     meta_dir = work_dir / "inbox_meta"
     meta_dir.mkdir(parents=True, exist_ok=True)
-    max_h = int(cfg["drive"].get("source_max_height", 2160))
-    downloaded = 0
+    queue_file = work_dir / "download_queue.json"
+    session_file = work_dir / "upload_sessions.json"
+    max_h = int(max_height_override or cfg["drive"].get("source_max_height", 1440))
+
+    q_state = {"urls": clean_urls, "completed_urls": []}
+    if queue_file.exists():
+        try:
+            old = json.loads(queue_file.read_text(encoding="utf-8"))
+            if old.get("urls") == clean_urls:
+                q_state["completed_urls"] = list(old.get("completed_urls") or [])
+        except Exception:
+            pass
+    queue_file.write_text(json.dumps(q_state, indent=2), encoding="utf-8")
+    q_lock = _threading.Lock()
+
+    def _mark_done(url_str: str) -> None:
+        with q_lock:
+            if url_str not in q_state["completed_urls"]:
+                q_state["completed_urls"].append(url_str)
+            queue_file.write_text(json.dumps(q_state, indent=2), encoding="utf-8")
+
     drv = None
     sources_id = None
     if cfg.get("drive", {}).get("enabled", True) and os.getenv("DRIVE_FOLDER_ID", "").strip():
@@ -812,8 +840,56 @@ def download_urls_to_inbox(urls: list[str], cfg: dict, work_dir: Path, inbox_dir
             print(f"[download-inbox warn] Drive init skipped ({exc})", flush=True)
             drv = None
 
-    for idx, u in enumerate(clean_urls, start=1):
-        print(f"\n[download-inbox {idx}/{len(clean_urls)}] Fetching info: {u}", flush=True)
+    upload_q: _queue.Queue = _queue.Queue()
+    uploaded_count = 0
+
+    def _upload_worker() -> None:
+        nonlocal uploaded_count
+        while True:
+            item = upload_q.get()
+            if item is None:
+                upload_q.task_done()
+                break
+            url_str, vid, out_mp4, meta_file = item
+            try:
+                if drv is not None and sources_id:
+                    drv_mp4 = f"{vid}.mp4"
+                    drv_meta = f"{vid}.meta.json"
+                    if not drv.find_file_by_name(drv_mp4, sources_id):
+                        print(f"[upload] Starting resumable Drive upload: {out_mp4.name} -> {drv_mp4}", flush=True)
+                        drv.upload_file_resumable(out_mp4, sources_id, session_file, mime_type="video/mp4", drive_name=drv_mp4)
+                    else:
+                        print(f"[upload-progress] pct=100.0 speed=cached eta=0s label={drv_mp4} (already in Drive)", flush=True)
+                    if meta_file.exists() and not drv.find_file_by_name(drv_meta, sources_id):
+                        drv.upload_file(meta_file, sources_id, mime_type="application/json", drive_name=drv_meta)
+                    print(f"[upload] Synced {drv_mp4} to Google Drive!", flush=True)
+                _mark_done(url_str)
+                uploaded_count += 1
+            except Exception as exc:
+                print(f"[upload warn] {vid} upload paused/failed ({exc}) — will resume on Continue.", flush=True)
+            finally:
+                upload_q.task_done()
+
+    uploader = _threading.Thread(target=_upload_worker, daemon=True)
+    uploader.start()
+
+    # First, resume any interrupted upload sessions whose local files already exist!
+    if drv is not None and sources_id and session_file.exists():
+        try:
+            pending_sess = json.loads(session_file.read_text(encoding="utf-8"))
+            for drv_mp4, info in list(pending_sess.items()):
+                lp = Path(info.get("local_path", ""))
+                if lp.exists() and info.get("parent_id") == sources_id:
+                    vid_s = Path(drv_mp4).stem
+                    print(f"[upload] Resuming interrupted upload: {drv_mp4}...", flush=True)
+                    upload_q.put(("", vid_s, lp, meta_dir / f"{vid_s}.meta.json"))
+        except Exception:
+            pass
+
+    pending_urls = [u for u in clean_urls if u not in q_state["completed_urls"]]
+    downloaded = 0
+    for idx, u in enumerate(pending_urls, start=1):
+        print(f"\n[download-inbox {idx}/{len(pending_urls)}] Fetching info: {u}", flush=True)
         vid_work = work_dir / f"dl_{idx:02d}"
         vid_work.mkdir(parents=True, exist_ok=True)
         try:
@@ -823,11 +899,11 @@ def download_urls_to_inbox(urls: list[str], cfg: dict, work_dir: Path, inbox_dir
             safe_title = slugify(title, 60)
             existing = list(inbox_dir.glob(f"*[{vid}]*.mp4"))
             if existing:
-                print(f"[download-inbox] Already downloaded: {existing[0].name}", flush=True)
+                print(f"[download-inbox] Already on disk: {existing[0].name}", flush=True)
                 out_mp4 = existing[0]
             else:
                 out_mp4 = inbox_dir / f"{safe_title}_[{vid}].mp4"
-                print(f"[download-inbox] Downloading {idx}/{len(clean_urls)}: {title}", flush=True)
+                print(f"[download-inbox] Downloading {idx}/{len(pending_urls)} ({max_h}p): {title}", flush=True)
                 download_full_video(
                     u, out_mp4, vid_work, max_height=max_h,
                     audio_format_id=meta.get("en_audio_format_id"),
@@ -847,28 +923,25 @@ def download_urls_to_inbox(urls: list[str], cfg: dict, work_dir: Path, inbox_dir
                     "words": words,
                 }, ensure_ascii=False), encoding="utf-8")
 
-            if drv is not None and sources_id:
-                try:
-                    drv_mp4 = f"{vid}.mp4"
-                    drv_meta = f"{vid}.meta.json"
-                    if not drv.find_file_by_name(drv_mp4, sources_id):
-                        print(f"[download-inbox] Uploading {out_mp4.name} -> Drive/03_Source_Cache/{drv_mp4}...", flush=True)
-                        drv.upload_file(out_mp4, sources_id, mime_type="video/mp4", drive_name=drv_mp4)
-                    if meta_file.exists() and not drv.find_file_by_name(drv_meta, sources_id):
-                        drv.upload_file(meta_file, sources_id, mime_type="application/json", drive_name=drv_meta)
-                    print(f"[download-inbox] Synced {drv_mp4} to Google Drive!", flush=True)
-                except Exception as exc:
-                    print(f"[download-inbox warn] Drive upload skipped for {vid}: {exc}", flush=True)
-
             downloaded += 1
-            pct = round(100.0 * idx / len(clean_urls), 1)
-            print(f"[clip-progress] done={idx}/{len(clean_urls)} pct={pct} eta=calculating...", flush=True)
+            pct = round(100.0 * idx / len(pending_urls), 1)
+            print(f"[dl-progress] done={idx}/{len(pending_urls)} pct={pct} label=Downloaded {title}", flush=True)
+            upload_q.put((u, vid, out_mp4, meta_file))
         except Exception as exc:
             print(f"[download-inbox warn] Skipped {u}: {exc}", flush=True)
         finally:
             shutil.rmtree(vid_work, ignore_errors=True)
 
-    print(f"\n[download-inbox] Finished! {downloaded}/{len(clean_urls)} videos ready in inbox/.", flush=True)
+    print("\n[download-inbox] Downloads finished! Waiting for final Drive upload to complete...", flush=True)
+    upload_q.put(None)
+    upload_q.join()
+
+    if len(q_state["completed_urls"]) >= len(clean_urls) and not (session_file.exists() and json.loads(session_file.read_text(encoding="utf-8"))):
+        queue_file.unlink(missing_ok=True)
+        print(f"[download-inbox] All {len(clean_urls)} videos downloaded & uploaded to Google Drive!", flush=True)
+    else:
+        rem = len(clean_urls) - len(q_state["completed_urls"])
+        print(f"[download-inbox] Finished pass ({rem} remaining — click Continue anytime).", flush=True)
     return downloaded
 
 
@@ -1003,6 +1076,7 @@ def main() -> None:
     p.add_argument("--urls-file", default="", help="Path to text file with 1 YouTube URL per line")
     p.add_argument("--files-file", default="", help="Path to text file with 1 local video path per line")
     p.add_argument("--total-clips", type=int, default=20, help="Total Shorts to produce in --mode batch/cloud-batch")
+    p.add_argument("--max-height", type=int, default=None, help="Max source video height (1440 or 2160)")
     p.add_argument("--stock-target", type=int, default=0, help="If >0 in cloud-batch, top up 01_Ready_To_Post up to this count")
     p.add_argument("--trigger-cloud", action="store_true", help="In cache-drive, trigger GitHub Cloud as soon as first video is in Drive")
     p.add_argument("--local-file", default="", help="Path to local .mp4/.mov/.mkv file (for --mode local)")
@@ -1055,7 +1129,7 @@ def main() -> None:
         if not uf.exists():
             raise SystemExit(f"ERROR: urls-file not found: {uf}")
         url_list = [ln.strip() for ln in uf.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#")]
-        download_urls_to_inbox(url_list, cfg, work_dir, ROOT_DIR / "inbox")
+        download_urls_to_inbox(url_list, cfg, work_dir, ROOT_DIR / "inbox", max_height_override=args.max_height)
         return
 
     if args.mode == "local-batch":

@@ -27,10 +27,13 @@ _job_lock = threading.Lock()
 _job_state = {
     "running": False, "stage": "Idle", "command": "", "exit_code": None, "logs": [],
     "progress": {"pct": 0.0, "speed": "", "eta": "", "label": ""},
+    "dl_progress": {"pct": 0.0, "speed": "", "eta": "", "label": ""},
+    "ul_progress": {"pct": 0.0, "speed": "", "eta": "", "label": ""},
 }
 _active_proc: subprocess.Popen | None = None
 
 _DL_PROG_RE = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%.*?at\s+(\S+)\s+ETA\s+(\S+)")
+_UL_PROG_RE = re.compile(r"\[upload-progress\]\s+pct=(\d+(?:\.\d+)?)\s+speed=(\S+)\s+eta=(\S+)\s+label=(.+)$")
 _CLIP_PROG_RE = re.compile(r"\[clip-progress\]\s+done=(\d+/\d+)\s+pct=(\d+(?:\.\d+)?)\s+eta=(.+)$")
 
 
@@ -69,24 +72,34 @@ def _append_log(line: str) -> None:
     clean = line.rstrip("\r\n")
     stage = _infer_stage(clean)
     dl_m = _DL_PROG_RE.search(clean)
+    ul_m = _UL_PROG_RE.search(clean)
     clip_m = _CLIP_PROG_RE.search(clean)
     with _job_lock:
         if stage:
             _job_state["stage"] = stage
         if dl_m:
-            _job_state["progress"] = {
+            _job_state["dl_progress"] = {
                 "pct": float(dl_m.group(1)),
                 "speed": dl_m.group(2),
                 "eta": dl_m.group(3),
                 "label": _job_state["stage"],
             }
+            _job_state["progress"] = _job_state["dl_progress"]
+        elif ul_m:
+            _job_state["ul_progress"] = {
+                "pct": float(ul_m.group(1)),
+                "speed": ul_m.group(2),
+                "eta": ul_m.group(3),
+                "label": ul_m.group(4).strip(),
+            }
         elif clip_m:
-            _job_state["progress"] = {
+            _job_state["dl_progress"] = {
                 "pct": float(clip_m.group(2)),
                 "speed": f"{clip_m.group(1)} done",
                 "eta": clip_m.group(3).strip(),
                 "label": _job_state["stage"],
             }
+            _job_state["progress"] = _job_state["dl_progress"]
         _job_state["logs"].append(clean)
         if len(_job_state["logs"]) > 250:
             _job_state["logs"] = _job_state["logs"][-250:]
@@ -100,6 +113,8 @@ def _run_local_pipeline(args: list[str], post_dispatch: list[str] | None = None)
         _job_state["exit_code"] = None
         _job_state["command"] = " ".join(args)
         _job_state["progress"] = {"pct": 0.0, "speed": "", "eta": "estimating...", "label": "Starting..."}
+        _job_state["dl_progress"] = {"pct": 0.0, "speed": "", "eta": "", "label": ""}
+        _job_state["ul_progress"] = {"pct": 0.0, "speed": "", "eta": "", "label": ""}
         _job_state["logs"] = [f"$ {' '.join(args)}"]
     try:
         env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
@@ -194,6 +209,22 @@ def _status_payload() -> dict:
                     "video_id": vid,
                     "clips_made": len(clip_ranges.get(vid, [])),
                 })
+    rem_urls = 0
+    q_file = ROOT / "work" / "download_queue.json"
+    if q_file.exists():
+        try:
+            qd = json.loads(q_file.read_text(encoding="utf-8"))
+            done_set = set(qd.get("completed_urls") or [])
+            rem_urls = len([u for u in (qd.get("urls") or []) if u not in done_set])
+        except Exception:
+            pass
+    partial_uls = 0
+    s_file = ROOT / "work" / "upload_sessions.json"
+    if s_file.exists():
+        try:
+            partial_uls = len(json.loads(s_file.read_text(encoding="utf-8")))
+        except Exception:
+            pass
     return {
         "config": cfg,
         "state": state,
@@ -201,6 +232,7 @@ def _status_payload() -> dict:
         "next_slots": _next_slots_preview(cfg, state, 9),
         "local_videos": local_videos[:40],
         "inbox_files": inbox_files,
+        "resume_pending": {"remaining": rem_urls, "partial_uploads": partial_uls},
         "job": job,
     }
 
@@ -354,9 +386,41 @@ class Handler(BaseHTTPRequestHandler):
             batch_file = ROOT / "work" / "batch_urls.txt"
             batch_file.parent.mkdir(parents=True, exist_ok=True)
             batch_file.write_text("\n".join(raw_urls) + "\n", encoding="utf-8")
-            cmd = [sys.executable, "-u", "-m", "src.pipeline", "--mode", "download-inbox", "--urls-file", str(batch_file)]
+            max_h = int(body.get("max_height") or 1440)
+            cmd = [
+                sys.executable, "-u", "-m", "src.pipeline",
+                "--mode", "download-inbox",
+                "--urls-file", str(batch_file),
+                "--max-height", str(max_h),
+            ]
             threading.Thread(target=_run_local_pipeline, args=(cmd,), daemon=True).start()
             self._send_json({"ok": True, "count": len(raw_urls)})
+            return
+
+        if self.path == "/api/resume_download":
+            with _job_lock:
+                if _job_state["running"]:
+                    self._send_json({"error": "A job is already running"}, 409)
+                    return
+            q_file = ROOT / "work" / "download_queue.json"
+            batch_file = ROOT / "work" / "batch_urls.txt"
+            if q_file.exists():
+                qd = json.loads(q_file.read_text(encoding="utf-8"))
+                urls = qd.get("urls") or []
+                if urls:
+                    batch_file.write_text("\n".join(urls) + "\n", encoding="utf-8")
+            if not batch_file.exists():
+                self._send_json({"error": "No previous download queue found"}, 404)
+                return
+            max_h = int(body.get("max_height") or 1440)
+            cmd = [
+                sys.executable, "-u", "-m", "src.pipeline",
+                "--mode", "download-inbox",
+                "--urls-file", str(batch_file),
+                "--max-height", str(max_h),
+            ]
+            threading.Thread(target=_run_local_pipeline, args=(cmd,), daemon=True).start()
+            self._send_json({"ok": True})
             return
 
         if self.path == "/api/make_shorts":
