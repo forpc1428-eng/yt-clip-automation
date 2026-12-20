@@ -897,7 +897,7 @@ def download_urls_to_inbox(
             vid = meta["video_id"]
             title = meta.get("title") or vid
             safe_title = slugify(title, 60)
-            existing = list(inbox_dir.glob(f"*[{vid}]*.mp4"))
+            existing = [p for p in inbox_dir.glob("*.mp4") if f"[{vid}]" in p.name]
             if existing:
                 print(f"[download-inbox] Already on disk: {existing[0].name}", flush=True)
                 out_mp4 = existing[0]
