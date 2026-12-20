@@ -782,6 +782,148 @@ def run_cloud_batch_from_drive(
     return made
 
 
+def _fmt_eta(seconds: float) -> str:
+    sec = max(0, int(seconds))
+    m, s = divmod(sec, 60)
+    h, m = divmod(m, 60)
+    if h:
+        return f"{h}h {m:02d}m {s:02d}s"
+    return f"{m}m {s:02d}s" if m else f"{s}s"
+
+
+def download_urls_to_inbox(urls: list[str], cfg: dict, work_dir: Path, inbox_dir: Path) -> int:
+    """Download all YouTube URLs fast into inbox/ with live progress and companion metadata."""
+    clean_urls = [u.strip() for u in urls if u.strip()]
+    if not clean_urls:
+        raise SystemExit("ERROR: No YouTube URLs provided.")
+
+    inbox_dir.mkdir(parents=True, exist_ok=True)
+    meta_dir = work_dir / "inbox_meta"
+    meta_dir.mkdir(parents=True, exist_ok=True)
+    max_h = int(cfg["drive"].get("source_max_height", 2160))
+    downloaded = 0
+
+    for idx, u in enumerate(clean_urls, start=1):
+        print(f"\n[download-inbox {idx}/{len(clean_urls)}] Fetching info: {u}", flush=True)
+        vid_work = work_dir / f"dl_{idx:02d}"
+        vid_work.mkdir(parents=True, exist_ok=True)
+        try:
+            meta = fetch_video_metadata(u, vid_work)
+            vid = meta["video_id"]
+            title = meta.get("title") or vid
+            safe_title = slugify(title, 60)
+            existing = list(inbox_dir.glob(f"*[{vid}]*.mp4"))
+            if existing:
+                print(f"[download-inbox] Already downloaded: {existing[0].name}", flush=True)
+                out_mp4 = existing[0]
+            else:
+                out_mp4 = inbox_dir / f"{safe_title}_[{vid}].mp4"
+                print(f"[download-inbox] Downloading {idx}/{len(clean_urls)}: {title}", flush=True)
+                download_full_video(
+                    u, out_mp4, vid_work, max_height=max_h,
+                    audio_format_id=meta.get("en_audio_format_id"),
+                    stream_progress=True,
+                )
+                print(f"[download-inbox] Saved {out_mp4.name}", flush=True)
+
+            meta_file = meta_dir / f"{vid}.meta.json"
+            if not meta_file.exists():
+                words = parse_json3_words(meta.get("sub_path"))[:4000] if meta.get("sub_path") else []
+                meta_file.write_text(json.dumps({
+                    "video_id": vid,
+                    "title": title,
+                    "duration": meta.get("duration", 0),
+                    "url": meta.get("url", u),
+                    "heatmap": meta.get("heatmap") or [],
+                    "words": words,
+                }, ensure_ascii=False), encoding="utf-8")
+            downloaded += 1
+            pct = round(100.0 * idx / len(clean_urls), 1)
+            print(f"[clip-progress] done={idx}/{len(clean_urls)} pct={pct} eta=calculating...", flush=True)
+        except Exception as exc:
+            print(f"[download-inbox warn] Skipped {u}: {exc}", flush=True)
+        finally:
+            shutil.rmtree(vid_work, ignore_errors=True)
+
+    print(f"\n[download-inbox] Finished! {downloaded}/{len(clean_urls)} videos ready in inbox/.", flush=True)
+    return downloaded
+
+
+def run_local_batch_from_files(
+    files: list[Path],
+    total_clips: int,
+    cfg: dict,
+    state: dict,
+    min_sec: float | None,
+    max_sec: float | None,
+    do_drive: bool,
+    do_schedule: bool,
+    posts_per_day: int | None,
+    captions_on: bool,
+    hook_on: bool,
+    out_dir: Path,
+    work_dir: Path,
+    drive_mode_ready: bool = False,
+) -> int:
+    """Round-robin clip total_clips Shorts from downloaded local video files with live ETA."""
+    import re
+    import time
+
+    valid_files = [p for p in files if p.exists()]
+    if not valid_files:
+        raise SystemExit("ERROR: No downloaded video files found. Download videos first.")
+
+    meta_dir = work_dir / "inbox_meta"
+    meta_map: dict[str, dict] = {}
+    for fp in valid_files:
+        m = re.search(r"\[([A-Za-z0-9_-]{6,15})\]", fp.stem)
+        if m:
+            vid = m.group(1)
+            mp = meta_dir / f"{vid}.meta.json"
+            if mp.exists():
+                try:
+                    meta_map[str(fp)] = json.loads(mp.read_text(encoding="utf-8"))
+                except Exception:
+                    pass
+
+    made = 0
+    round_num = 1
+    t_start = time.time()
+    print(f"[clip-progress] done=0/{total_clips} pct=0.0 eta=estimating...", flush=True)
+
+    while made < total_clips:
+        made_this_round = 0
+        print(f"\n=== LOCAL ROUND {round_num} ({made}/{total_clips} clips across {len(valid_files)} files) ===", flush=True)
+        for idx, fp in enumerate(valid_files, start=1):
+            if made >= total_clips:
+                break
+            print(f"[local-batch {idx}/{len(valid_files)}] Making 1 Short from {fp.name}", flush=True)
+            try:
+                res = _process_local_video(
+                    fp, cfg, state, 1, min_sec, max_sec,
+                    do_drive, do_schedule, posts_per_day, captions_on, hook_on,
+                    out_dir, work_dir, drive_mode_ready=drive_mode_ready,
+                    meta_override=meta_map.get(str(fp)),
+                )
+                n_new = len(res.get("clips") or [])
+                made += n_new
+                made_this_round += n_new
+                elapsed = time.time() - t_start
+                avg = elapsed / max(1, made)
+                eta_str = _fmt_eta(avg * max(0, total_clips - made))
+                pct = round(100.0 * made / max(1, total_clips), 1)
+                print(f"[clip-progress] done={made}/{total_clips} pct={pct} eta={eta_str}", flush=True)
+            except Exception as exc:
+                print(f"[local-batch warn] Skipped {fp.name}: {exc}", flush=True)
+        if made_this_round == 0:
+            print("[local-batch] No more unique clips available; stopping.", flush=True)
+            break
+        round_num += 1
+
+    print(f"\n[local-batch] Finished! Created {made}/{total_clips} Shorts.", flush=True)
+    return made
+
+
 def run_round_robin_batch(
     urls: list[str],
     total_clips: int,
@@ -833,9 +975,10 @@ def run_round_robin_batch(
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Smart 2K 24/7 YouTube Shorts Clipper & Scheduler")
-    p.add_argument("--mode", choices=["auto", "url", "batch", "cache-drive", "cloud-batch", "local", "publish-drive"], default="auto")
+    p.add_argument("--mode", choices=["auto", "url", "batch", "download-inbox", "local-batch", "cache-drive", "cloud-batch", "local", "publish-drive"], default="auto")
     p.add_argument("--url", default="", help="Specific YouTube video URL (for --mode url)")
-    p.add_argument("--urls-file", default="", help="Path to text file with 1 YouTube URL per line (for --mode batch)")
+    p.add_argument("--urls-file", default="", help="Path to text file with 1 YouTube URL per line")
+    p.add_argument("--files-file", default="", help="Path to text file with 1 local video path per line")
     p.add_argument("--total-clips", type=int, default=20, help="Total Shorts to produce in --mode batch/cloud-batch")
     p.add_argument("--stock-target", type=int, default=0, help="If >0 in cloud-batch, top up 01_Ready_To_Post up to this count")
     p.add_argument("--trigger-cloud", action="store_true", help="In cache-drive, trigger GitHub Cloud as soon as first video is in Drive")
@@ -882,6 +1025,28 @@ def main() -> None:
 
     if args.mode == "publish-drive":
         publish_from_drive_ready(cfg, state, limit=ppd, work_dir=work_dir)
+        return
+
+    if args.mode == "download-inbox":
+        uf = Path(args.urls_file.strip())
+        if not uf.exists():
+            raise SystemExit(f"ERROR: urls-file not found: {uf}")
+        url_list = [ln.strip() for ln in uf.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#")]
+        download_urls_to_inbox(url_list, cfg, work_dir, ROOT_DIR / "inbox")
+        return
+
+    if args.mode == "local-batch":
+        inbox_dir = ROOT_DIR / "inbox"
+        if args.files_file.strip():
+            ff = Path(args.files_file.strip())
+            file_list = [Path(ln.strip()) for ln in ff.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        else:
+            file_list = sorted([p for ext in ("*.mp4", "*.mov", "*.mkv", "*.webm") for p in inbox_dir.glob(ext)])
+        run_local_batch_from_files(
+            file_list, args.total_clips, cfg, state, args.min_sec, args.max_sec,
+            do_drive, do_schedule, ppd, captions_on, hook_on, out_dir, work_dir,
+            drive_mode_ready=args.drive_ready,
+        )
         return
 
     if args.mode == "cache-drive":

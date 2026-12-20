@@ -113,17 +113,31 @@
     <div class="grid">
       <div>
         <div class="card">
-          <h2>Create / Test Custom Video</h2>
-          <label>YouTube URL(s) — paste 1 link OR 20–30 links (1 per line, blank = auto-next)</label>
+          <h2>1. Download Videos &amp; Make Shorts</h2>
+          <label>YouTube URL(s) — paste 1 link OR 20+ links (1 per line)</label>
           <textarea id="video_url" rows="3" placeholder="https://www.youtube.com/watch?v=...&#10;https://www.youtube.com/watch?v=..."></textarea>
-          <label style="margin-top:10px;">OR Pick Local Video File (.mp4 on Desktop / Downloads / inbox)</label>
-          <input type="text" id="local_file" list="localVideoList" placeholder="Optional: C:\Users\vedan\Desktop\video.mp4" />
-          <datalist id="localVideoList"></datalist>
 
-          <div class="row">
+          <div class="actions" style="margin-top:10px;">
+            <button class="btn-blue" onclick="downloadVideos()">⬇️ One-Click Download Videos</button>
+          </div>
+
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid #26314a;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <label style="margin:0;">Downloaded Videos (<code>inbox/</code>) — <span id="inboxCount">0</span> ready</label>
+              <div>
+                <button style="padding:4px 8px;font-size:12px;" onclick="toggleAllInbox(true)">All</button>
+                <button style="padding:4px 8px;font-size:12px;" onclick="toggleAllInbox(false)">None</button>
+              </div>
+            </div>
+            <div id="inboxList" style="max-height:170px;overflow-y:auto;border:1px solid #26314a;border-radius:10px;padding:8px;background:#0b101d;font-size:13px;">
+              <div class="sub">No downloaded videos yet. Paste links above &amp; click Download Videos.</div>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:12px;">
             <div>
-              <label>Total Clips to Make</label>
-              <input type="number" id="num_clips" min="1" max="60" value="3" />
+              <label>Total Shorts to Make</label>
+              <input type="number" id="num_clips" min="1" max="60" value="20" />
             </div>
             <div>
               <label>Min Sec (30–55)</label>
@@ -141,8 +155,9 @@
               <input type="number" id="posts_per_day" min="1" max="6" value="3" />
             </div>
             <div>
-              <label>Target Quality</label>
-              <input type="text" value="Strict 2K · 1440×2560 · CRF 17" disabled />
+              <label>Single Local File (optional)</label>
+              <input type="text" id="local_file" list="localVideoList" placeholder="Optional: C:\Users\vedan\Desktop\video.mp4" />
+              <datalist id="localVideoList"></datalist>
             </div>
           </div>
 
@@ -157,17 +172,22 @@
           </div>
 
           <div class="actions">
-            <button class="btn-gold" onclick="runLocal()">Run Here (Test Now)</button>
-            <button class="btn-blue" onclick="cacheAndCloud()">Save All to Drive -> Cloud Edit</button>
-            <button class="btn-blue" style="opacity:.82;" onclick="dispatchCloud()">Cloud Only (Drive Cache)</button>
+            <button class="btn-gold" onclick="makeShortsFromFiles()">🎬 Make Shorts from Downloaded Files</button>
+            <button class="btn-blue" style="opacity:.85;" onclick="dispatchCloud()">☁️ Cloud (Drive Cache)</button>
             <button id="stopBtn" style="background:#ef4444;color:#fff;display:none;" onclick="stopLocal()">Stop Running Job</button>
           </div>
           <div class="msg" id="actionMsg"></div>
         </div>
 
         <div class="card">
-          <h2>Live Console</h2>
-          <div style="font-weight:600;color:#FFD166;margin-bottom:4px;" id="jobStage">Idle</div>
+          <h2>Live Progress &amp; Console</h2>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <div style="font-weight:600;color:#FFD166;" id="jobStage">Idle</div>
+            <div class="sub" id="jobEta" style="font-weight:600;color:#93c5fd;"></div>
+          </div>
+          <div style="width:100%;height:12px;background:#0b101d;border:1px solid #26314a;border-radius:999px;overflow:hidden;margin-bottom:8px;">
+            <div id="jobProgressBar" style="width:0%;height:100%;background:linear-gradient(90deg,#FFD166,#3b82f6);transition:width 0.35s;"></div>
+          </div>
           <div class="sub" id="jobStatus">Idle</div>
           <pre id="logs">No job started yet.</pre>
         </div>
@@ -272,6 +292,7 @@
       if (dl && data.local_videos) {
         dl.innerHTML = data.local_videos.map(p => `<option value="${p}"></option>`).join('');
       }
+      renderInbox(data.inbox_files || []);
       document.getElementById('slotList').innerHTML = (data.next_slots || []).map((s, i) =>
         `<div class="slot"><span>Slot #${i + 1}</span><b>${s}</b></div>`
       ).join('');
@@ -289,7 +310,15 @@
         : '<div class="sub">No videos processed yet.</div>';
 
       const job = data.job;
+      const prog = job.progress || {};
+      const pct = Math.min(100, Math.max(0, Number(prog.pct || 0)));
       document.getElementById('jobStage').textContent = job.stage || (job.running ? 'Running...' : 'Idle');
+      document.getElementById('jobProgressBar').style.width = `${pct}%`;
+      const etaParts = [];
+      if (pct > 0 || job.running) etaParts.push(`${pct.toFixed(1)}%`);
+      if (prog.speed) etaParts.push(prog.speed);
+      if (prog.eta && job.running) etaParts.push(`Time left: ${prog.eta}`);
+      document.getElementById('jobEta').textContent = etaParts.join(' · ');
       document.getElementById('jobStatus').textContent = job.running
         ? `Running: ${job.command}`
         : (job.exit_code === null ? 'Idle' : `Last finished (exit ${job.exit_code})`);
@@ -315,6 +344,67 @@
       const res = await fetch('/api/stop', { method: 'POST' });
       const data = await res.json();
       m.textContent = data.ok ? 'Stopped running job.' : (data.error || 'Error');
+      refresh();
+    }
+
+    let _inboxSignature = '';
+    function renderInbox(files) {
+      document.getElementById('inboxCount').textContent = files.length;
+      const sig = files.map(f => `${f.name}:${f.size_mb}:${f.clips_made}`).join('|');
+      if (sig === _inboxSignature) return;
+      _inboxSignature = sig;
+      const box = document.getElementById('inboxList');
+      if (!files.length) {
+        box.innerHTML = '<div class="sub">No downloaded videos yet. Paste links above &amp; click Download Videos.</div>';
+        return;
+      }
+      box.innerHTML = files.map((f, i) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 4px;border-bottom:1px solid #1b2438;gap:8px;">
+          <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;flex:1;min-width:0;">
+            <input type="checkbox" class="inbox-chk" value="${f.path.replace(/"/g, '&quot;')}" checked />
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${f.name}">${i + 1}. ${f.name}</span>
+          </label>
+          <span class="sub" style="white-space:nowrap;">${f.size_mb} MB · ${f.clips_made} clips</span>
+          <button style="padding:2px 6px;font-size:11px;background:#3f1d24;color:#fca5a5;" onclick="deleteInboxFile('${f.path.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')">🗑️</button>
+        </div>`).join('');
+    }
+
+    function toggleAllInbox(checked) {
+      document.querySelectorAll('.inbox-chk').forEach(cb => { cb.checked = checked; });
+    }
+
+    async function deleteInboxFile(p) {
+      await fetch('/api/delete_inbox', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: p }),
+      });
+      _inboxSignature = '';
+      refresh();
+    }
+
+    async function downloadVideos() {
+      const m = document.getElementById('actionMsg');
+      m.textContent = 'Starting fast download...';
+      const res = await fetch('/api/download', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload()),
+      });
+      const data = await res.json();
+      m.textContent = data.ok ? `Downloading ${data.count} video(s) — watch Progress Bar below!` : (data.error || 'Error');
+      refresh();
+    }
+
+    async function makeShortsFromFiles() {
+      const m = document.getElementById('actionMsg');
+      const selected = Array.from(document.querySelectorAll('.inbox-chk:checked')).map(cb => cb.value);
+      const body = { ...payload(), selected_files: selected };
+      m.textContent = 'Starting Shorts creation from downloaded files...';
+      const res = await fetch('/api/make_shorts', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      m.textContent = data.ok ? `Making Shorts from ${selected.length || 'all'} downloaded file(s) — watch Progress Bar below!` : (data.error || 'Error');
       refresh();
     }
 

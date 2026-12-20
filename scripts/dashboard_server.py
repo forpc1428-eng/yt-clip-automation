@@ -6,6 +6,7 @@ Then open http://127.0.0.1:8787
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -23,15 +24,21 @@ DASHBOARD_HTML = ROOT / "dashboard" / "index.html"
 PORT = int(os.getenv("DASHBOARD_PORT", "8787"))
 
 _job_lock = threading.Lock()
-_job_state = {"running": False, "stage": "Idle", "command": "", "exit_code": None, "logs": []}
+_job_state = {
+    "running": False, "stage": "Idle", "command": "", "exit_code": None, "logs": [],
+    "progress": {"pct": 0.0, "speed": "", "eta": "", "label": ""},
+}
 _active_proc: subprocess.Popen | None = None
+
+_DL_PROG_RE = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%.*?at\s+(\S+)\s+ETA\s+(\S+)")
+_CLIP_PROG_RE = re.compile(r"\[clip-progress\]\s+done=(\d+/\d+)\s+pct=(\d+(?:\.\d+)?)\s+eta=(.+)$")
 
 
 def _infer_stage(line: str) -> str | None:
     low = line.lower()
-    if "[cache-drive" in low:
+    if "[download-inbox" in low or "[local-batch" in low or "[cache-drive" in low:
         return line.strip()
-    if "=== round" in low or "=== cloud round" in low or "[batch" in low or "[cloud " in low:
+    if "=== round" in low or "=== local round" in low or "=== cloud round" in low or "[batch" in low or "[cloud " in low:
         return line.strip()
     if "[1/6]" in low:
         return "Fetching video metadata..."
@@ -61,9 +68,25 @@ def _infer_stage(line: str) -> str | None:
 def _append_log(line: str) -> None:
     clean = line.rstrip("\r\n")
     stage = _infer_stage(clean)
+    dl_m = _DL_PROG_RE.search(clean)
+    clip_m = _CLIP_PROG_RE.search(clean)
     with _job_lock:
         if stage:
             _job_state["stage"] = stage
+        if dl_m:
+            _job_state["progress"] = {
+                "pct": float(dl_m.group(1)),
+                "speed": dl_m.group(2),
+                "eta": dl_m.group(3),
+                "label": _job_state["stage"],
+            }
+        elif clip_m:
+            _job_state["progress"] = {
+                "pct": float(clip_m.group(2)),
+                "speed": f"{clip_m.group(1)} done",
+                "eta": clip_m.group(3).strip(),
+                "label": _job_state["stage"],
+            }
         _job_state["logs"].append(clean)
         if len(_job_state["logs"]) > 250:
             _job_state["logs"] = _job_state["logs"][-250:]
@@ -73,9 +96,10 @@ def _run_local_pipeline(args: list[str], post_dispatch: list[str] | None = None)
     global _active_proc
     with _job_lock:
         _job_state["running"] = True
-        _job_state["stage"] = "Starting pipeline..."
+        _job_state["stage"] = "Starting..."
         _job_state["exit_code"] = None
         _job_state["command"] = " ".join(args)
+        _job_state["progress"] = {"pct": 0.0, "speed": "", "eta": "estimating...", "label": "Starting..."}
         _job_state["logs"] = [f"$ {' '.join(args)}"]
     try:
         env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
@@ -155,12 +179,28 @@ def _status_payload() -> dict:
             for ext in ("*.mp4", "*.mov", "*.mkv", "*.webm"):
                 for p in sorted(search_dir.glob(ext)):
                     local_videos.append(str(p))
+    inbox_dir = ROOT / "inbox"
+    inbox_files = []
+    clip_ranges = state.get("video_clip_ranges", {})
+    if inbox_dir.exists():
+        for ext in ("*.mp4", "*.mov", "*.mkv", "*.webm"):
+            for p in sorted(inbox_dir.glob(ext)):
+                m = re.search(r"\[([A-Za-z0-9_-]{6,15})\]", p.stem)
+                vid = m.group(1) if m else f"local_{p.stem[:24]}"
+                inbox_files.append({
+                    "name": p.name,
+                    "path": str(p),
+                    "size_mb": round(p.stat().st_size / (1024 * 1024), 1),
+                    "video_id": vid,
+                    "clips_made": len(clip_ranges.get(vid, [])),
+                })
     return {
         "config": cfg,
         "state": state,
         "checks": checks,
         "next_slots": _next_slots_preview(cfg, state, 9),
         "local_videos": local_videos[:40],
+        "inbox_files": inbox_files,
         "job": job,
     }
 
@@ -300,6 +340,61 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     pass
             self._send_json({"ok": True, "was_running": was_running})
+            return
+
+        if self.path == "/api/download":
+            with _job_lock:
+                if _job_state["running"]:
+                    self._send_json({"error": "A job is already running"}, 409)
+                    return
+            raw_urls = [ln.strip() for ln in str(body.get("video_url") or "").splitlines() if ln.strip()]
+            if not raw_urls:
+                self._send_json({"error": "Paste at least 1 YouTube URL to download"}, 400)
+                return
+            batch_file = ROOT / "work" / "batch_urls.txt"
+            batch_file.parent.mkdir(parents=True, exist_ok=True)
+            batch_file.write_text("\n".join(raw_urls) + "\n", encoding="utf-8")
+            cmd = [sys.executable, "-u", "-m", "src.pipeline", "--mode", "download-inbox", "--urls-file", str(batch_file)]
+            threading.Thread(target=_run_local_pipeline, args=(cmd,), daemon=True).start()
+            self._send_json({"ok": True, "count": len(raw_urls)})
+            return
+
+        if self.path == "/api/make_shorts":
+            with _job_lock:
+                if _job_state["running"]:
+                    self._send_json({"error": "A job is already running"}, 409)
+                    return
+            selected = [str(p).strip() for p in (body.get("selected_files") or []) if str(p).strip()]
+            cmd = [sys.executable, "-u", "-m", "src.pipeline", "--mode", "local-batch"]
+            if selected:
+                files_file = ROOT / "work" / "selected_files.txt"
+                files_file.parent.mkdir(parents=True, exist_ok=True)
+                files_file.write_text("\n".join(selected) + "\n", encoding="utf-8")
+                cmd += ["--files-file", str(files_file)]
+            cmd += [
+                "--total-clips", str(int(body.get("num_clips") or 20)),
+                "--min-sec", str(float(body.get("min_sec") or 30)),
+                "--max-sec", str(float(body.get("max_sec") or 58)),
+                "--drive", "true" if body.get("drive_upload", True) else "false",
+                "--schedule", "true" if body.get("yt_schedule", False) else "false",
+                "--captions", "true" if body.get("captions", True) else "false",
+                "--hook", "true" if body.get("hook", True) else "false",
+                "--posts-per-day", str(int(body.get("posts_per_day") or 3)),
+            ]
+            if body.get("drive_ready"):
+                cmd.append("--drive-ready")
+            threading.Thread(target=_run_local_pipeline, args=(cmd,), daemon=True).start()
+            self._send_json({"ok": True})
+            return
+
+        if self.path == "/api/delete_inbox":
+            target = Path(str(body.get("path") or "")).resolve()
+            inbox_root = (ROOT / "inbox").resolve()
+            if target.parent == inbox_root and target.exists():
+                target.unlink()
+                self._send_json({"ok": True})
+            else:
+                self._send_json({"error": "Invalid file"}, 400)
             return
 
         if self.path == "/api/cache_and_cloud":

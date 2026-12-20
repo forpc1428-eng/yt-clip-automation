@@ -255,7 +255,14 @@ def parse_json3_words(sub_path: Path | None) -> list[dict]:
     return deduped
 
 
-def download_full_video(video_url: str, out_path: Path, work_dir: Path, max_height: int = 2160, audio_format_id: str | None = None) -> Path:
+def download_full_video(
+    video_url: str,
+    out_path: Path,
+    work_dir: Path,
+    max_height: int = 2160,
+    audio_format_id: str | None = None,
+    stream_progress: bool = False,
+) -> Path:
     """Download highest-bitrate video source paired strictly with English original audio."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if out_path.exists() and out_path.stat().st_size > 1_000_000:
@@ -274,6 +281,27 @@ def download_full_video(video_url: str, out_path: Path, work_dir: Path, max_heig
         "-o", str(out_path),
         video_url,
     ]
+    if stream_progress:
+        cmd.insert(-1, "--newline")
+        proc = subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace", bufsize=1,
+        )
+        assert proc.stdout is not None
+        tail: list[str] = []
+        for line in proc.stdout:
+            s = line.rstrip("\r\n")
+            if s:
+                tail.append(s)
+                if len(tail) > 25:
+                    tail = tail[-25:]
+                if "[download]" in s or "[Merger]" in s or "ERROR:" in s:
+                    print(s, flush=True)
+        rc = proc.wait()
+        if rc != 0 or not out_path.exists() or out_path.stat().st_size < 1_000_000:
+            raise RuntimeError("Full video download failed:\n" + "\n".join(tail[-10:]))
+        return out_path
+
     res = subprocess.run(cmd, capture_output=True, text=True)
     if not out_path.exists() or out_path.stat().st_size < 1_000_000:
         raise RuntimeError(f"Full video download failed:\n{res.stderr[-1500:]}")
