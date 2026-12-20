@@ -710,8 +710,11 @@ def run_cloud_batch_from_drive(
     out_dir: Path,
     work_dir: Path,
     stock_target: int = 0,
+    source_filter: str = "",
 ) -> int:
     """Round-robin clip & schedule total_clips Shorts directly from Drive/03_Source_Cache/ (zero YouTube calls)."""
+    import re as _re
+
     if not os.getenv("DRIVE_FOLDER_ID", "").strip():
         raise SystemExit("ERROR: DRIVE_FOLDER_ID is required for cloud-batch.")
 
@@ -721,6 +724,19 @@ def run_cloud_batch_from_drive(
     if not video_files:
         print("[cloud-batch] No cached videos in Drive/03_Source_Cache/ yet.")
         return 0
+
+    if source_filter and source_filter.strip().lower() != "all":
+        tokens = [t.strip() for t in _re.split(r"[\s,]+", source_filter.strip()) if t.strip()]
+        want_ids: set[str] = set()
+        for tok in tokens:
+            m = _re.search(r"(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})", tok)
+            want_ids.add(m.group(1) if m else Path(tok).stem)
+        filtered = [vf for vf in video_files if Path(vf["name"]).stem in want_ids or any(w in vf["name"] for w in want_ids)]
+        if filtered:
+            video_files = filtered
+            print(f"[cloud-batch] Filtered to {len(video_files)} selected Drive video(s): {[f['name'] for f in video_files]}")
+        else:
+            print(f"[cloud-batch warn] No Drive videos matched filter {want_ids}; using all {len(video_files)} Drive videos.")
 
     if stock_target > 0:
         ready_id = drv.ensure_subfolder(cfg["drive"].get("ready_subfolder", "01_Ready_To_Post"))
@@ -1078,6 +1094,7 @@ def main() -> None:
     p.add_argument("--total-clips", type=int, default=20, help="Total Shorts to produce in --mode batch/cloud-batch")
     p.add_argument("--max-height", type=int, default=None, help="Max source video height (1440 or 2160)")
     p.add_argument("--stock-target", type=int, default=0, help="If >0 in cloud-batch, top up 01_Ready_To_Post up to this count")
+    p.add_argument("--source-id", default="", help="Optional YouTube ID/URL filter for cloud-batch")
     p.add_argument("--trigger-cloud", action="store_true", help="In cache-drive, trigger GitHub Cloud as soon as first video is in Drive")
     p.add_argument("--local-file", default="", help="Path to local .mp4/.mov/.mkv file (for --mode local)")
     p.add_argument("--count", type=int, default=None, help="Number of clips to create")
@@ -1175,6 +1192,7 @@ def main() -> None:
             args.total_clips, cfg, state, args.min_sec, args.max_sec,
             do_drive, do_schedule, ppd, captions_on, hook_on, out_dir, work_dir,
             stock_target=args.stock_target,
+            source_filter=args.source_id,
         )
         return
 

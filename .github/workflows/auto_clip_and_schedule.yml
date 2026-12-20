@@ -116,6 +116,7 @@ jobs:
             ARGS=()
             if [ "$INPUT_MODE" = "cloud-batch" ]; then
               ARGS+=(--mode cloud-batch --total-clips "${INPUT_NUM_CLIPS:-30}")
+              [ -n "$INPUT_VIDEO_URL" ] && ARGS+=(--source-id "$INPUT_VIDEO_URL")
             elif [ "$INPUT_MODE" = "publish-drive" ]; then
               ARGS+=(--mode publish-drive)
             elif [ -n "$INPUT_VIDEO_URL" ]; then

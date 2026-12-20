@@ -594,7 +594,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
 
             raw_url_str = str(body.get("video_url") or "").strip()
-            gh_mode = "url" if raw_url_str else "cloud-batch"
+            if body.get("cloud_from_drive"):
+                gh_mode = "cloud-batch"
+                raw_url_str = str(body.get("source_filter") or "").strip()
+            else:
+                gh_mode = "url" if raw_url_str else "cloud-batch"
             gh_args = [
                 "gh", "workflow", "run", wf, "--repo", repo,
                 "-f", f"mode={gh_mode}",

@@ -178,8 +178,8 @@
           </div>
 
           <div class="actions">
-            <button class="btn-gold" onclick="makeShortsFromFiles()">🎬 Make Shorts from Downloaded Files</button>
-            <button class="btn-blue" style="opacity:.85;" onclick="dispatchCloud()">☁️ Cloud (Drive Cache)</button>
+            <button class="btn-gold" onclick="makeShortsFromFiles()">🎬 Make Shorts Locally</button>
+            <button class="btn-blue" onclick="dispatchCloud()">☁️ Make Shorts in Cloud (Can Close Laptop)</button>
             <button id="stopBtn" style="background:#ef4444;color:#fff;display:none;" onclick="stopLocal()">Stop Running Job</button>
           </div>
           <div class="msg" id="actionMsg"></div>
@@ -407,7 +407,10 @@
       box.innerHTML = files.length
         ? files.map((f, i) => `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 2px;border-bottom:1px solid #1b2438;gap:8px;">
-              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i + 1}. ${f.name}</span>
+              <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;flex:1;min-width:0;">
+                <input type="checkbox" class="drv-chk" value="${f.name.replace(/\.mp4$/i, '')}" checked />
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i + 1}. ${f.name}</span>
+              </label>
               <span class="sub" style="white-space:nowrap;">${f.size_mb} MB · <a href="${f.url}" target="_blank" style="color:#6ee7b7;">Open ↗</a></span>
             </div>`).join('')
         : '<div class="sub">No videos in Drive/03_Source_Cache yet.</div>';
@@ -528,13 +531,26 @@
 
     async function dispatchCloud() {
       const m = document.getElementById('actionMsg');
-      m.textContent = 'Dispatching to GitHub Actions...';
+      const allDrv = Array.from(document.querySelectorAll('.drv-chk'));
+      const checkedDrv = allDrv.filter(cb => cb.checked).map(cb => cb.value);
+      const sourceFilter = (allDrv.length && checkedDrv.length && checkedDrv.length < allDrv.length)
+        ? checkedDrv.join(',')
+        : '';
+      const body = {
+        ...payload(),
+        cloud_from_drive: true,
+        source_filter: sourceFilter,
+        yt_schedule: true,
+      };
+      m.textContent = 'Starting Cloud job from Drive videos (you can close laptop once launched)...';
       const res = await fetch('/api/dispatch', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload()),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
-      m.textContent = data.ok ? `Triggered! ${data.output}` : (data.error || 'Error');
+      m.textContent = data.ok
+        ? `Cloud started! (${checkedDrv.length || 'All'} Drive video(s) -> ${body.num_clips} Shorts, auto-scheduled 3/day). You can close your laptop!`
+        : (data.error || 'Error');
     }
 
     async function saveSecrets() {
