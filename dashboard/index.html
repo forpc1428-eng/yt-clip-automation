@@ -159,12 +159,14 @@
           <div class="actions">
             <button class="btn-gold" onclick="runLocal()">Run Here (Test Now)</button>
             <button class="btn-blue" onclick="dispatchCloud()">Send to GitHub 24/7 Cloud</button>
+            <button id="stopBtn" style="background:#ef4444;color:#fff;display:none;" onclick="stopLocal()">Stop Running Job</button>
           </div>
           <div class="msg" id="actionMsg"></div>
         </div>
 
         <div class="card">
           <h2>Live Console</h2>
+          <div style="font-weight:600;color:#FFD166;margin-bottom:4px;" id="jobStage">Idle</div>
           <div class="sub" id="jobStatus">Idle</div>
           <pre id="logs">No job started yet.</pre>
         </div>
@@ -286,14 +288,33 @@
         : '<div class="sub">No videos processed yet.</div>';
 
       const job = data.job;
+      document.getElementById('jobStage').textContent = job.stage || (job.running ? 'Running...' : 'Idle');
       document.getElementById('jobStatus').textContent = job.running
         ? `Running: ${job.command}`
         : (job.exit_code === null ? 'Idle' : `Last finished (exit ${job.exit_code})`);
+      const stopBtn = document.getElementById('stopBtn');
+      if (stopBtn) stopBtn.style.display = job.running ? 'inline-block' : 'none';
       if (job.logs && job.logs.length) {
         const pre = document.getElementById('logs');
         pre.textContent = job.logs.join('\n');
         pre.scrollTop = pre.scrollHeight;
       }
+      scheduleNextPoll(job.running ? 1000 : 3000);
+    }
+
+    let _pollTimer = null;
+    function scheduleNextPoll(ms) {
+      if (_pollTimer) clearTimeout(_pollTimer);
+      _pollTimer = setTimeout(refresh, ms);
+    }
+
+    async function stopLocal() {
+      const m = document.getElementById('actionMsg');
+      m.textContent = 'Stopping running job...';
+      const res = await fetch('/api/stop', { method: 'POST' });
+      const data = await res.json();
+      m.textContent = data.ok ? 'Stopped running job.' : (data.error || 'Error');
+      refresh();
     }
 
     async function runLocal() {
@@ -359,7 +380,6 @@
     }
 
     refresh();
-    setInterval(refresh, 3000);
   </script>
 </body>
 </html>

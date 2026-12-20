@@ -23,44 +23,89 @@ DASHBOARD_HTML = ROOT / "dashboard" / "index.html"
 PORT = int(os.getenv("DASHBOARD_PORT", "8787"))
 
 _job_lock = threading.Lock()
-_job_state = {"running": False, "command": "", "exit_code": None, "logs": []}
+_job_state = {"running": False, "stage": "Idle", "command": "", "exit_code": None, "logs": []}
+_active_proc: subprocess.Popen | None = None
+
+
+def _infer_stage(line: str) -> str | None:
+    low = line.lower()
+    if "=== round" in low or "[batch" in low:
+        return line.strip()
+    if "[1/6]" in low:
+        return "Fetching video metadata..."
+    if "[2/6]" in low:
+        return "Checking / fetching transcript..."
+    if "[3/6]" in low:
+        return "Picking viral moments with Gemini AI..."
+    if "downloading full" in low:
+        return "Downloading full source video & saving to Drive first..."
+    if "reusing cached source" in low:
+        return "Loading cached source video from Drive..."
+    if "cached source saved" in low:
+        return "Source saved to Drive! Starting edit..."
+    if "[4/6]" in low or "[4/5]" in low or "rendering" in low:
+        return "Editing & rendering 2K 9:16 Short..."
+    if "[5/6]" in low or "syncing all clips to google drive" in low:
+        return "Uploading finished Shorts to Google Drive..."
+    if "[6/6]" in low or "scheduling" in low:
+        return "Scheduling Short on YouTube..."
+    if "[done]" in low:
+        return "Finished"
+    if "[stopped]" in low:
+        return "Stopped by user"
+    return None
 
 
 def _append_log(line: str) -> None:
+    clean = line.rstrip("\r\n")
+    stage = _infer_stage(clean)
     with _job_lock:
-        _job_state["logs"].append(line.rstrip("\n"))
+        if stage:
+            _job_state["stage"] = stage
+        _job_state["logs"].append(clean)
         if len(_job_state["logs"]) > 250:
             _job_state["logs"] = _job_state["logs"][-250:]
 
 
 def _run_local_pipeline(args: list[str]) -> None:
+    global _active_proc
     with _job_lock:
         _job_state["running"] = True
+        _job_state["stage"] = "Starting pipeline..."
         _job_state["exit_code"] = None
         _job_state["command"] = " ".join(args)
         _job_state["logs"] = [f"$ {' '.join(args)}"]
     try:
+        env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
         proc = subprocess.Popen(
             args,
             cwd=str(ROOT),
+            env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
         )
+        with _job_lock:
+            _active_proc = proc
         assert proc.stdout is not None
         for line in proc.stdout:
             _append_log(line)
         rc = proc.wait()
         with _job_lock:
             _job_state["exit_code"] = rc
+            _job_state["stage"] = "Finished" if rc == 0 else f"Exited ({rc})"
             _job_state["logs"].append(f"[done] exit code = {rc}")
     except Exception as exc:
         with _job_lock:
             _job_state["exit_code"] = -1
+            _job_state["stage"] = f"Error: {exc}"
             _job_state["logs"].append(f"[error] {exc}")
     finally:
         with _job_lock:
+            _active_proc = None
             _job_state["running"] = False
 
 
@@ -224,6 +269,24 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, "command": " ".join(cmd)})
             return
 
+        if self.path == "/api/stop":
+            with _job_lock:
+                proc = _active_proc
+                was_running = _job_state["running"]
+                _job_state["running"] = False
+                _job_state["stage"] = "Stopped by user"
+                _job_state["logs"].append("[stopped] Job cancelled by user.")
+            if proc is not None and proc.poll() is None:
+                try:
+                    if os.name == "nt":
+                        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+                    else:
+                        proc.terminate()
+                except Exception:
+                    pass
+            self._send_json({"ok": True, "was_running": was_running})
+            return
+
         if self.path == "/api/dispatch":
             repo = os.getenv("GITHUB_REPO", "").strip()
             wf = os.getenv("GITHUB_WORKFLOW_FILE", "auto_clip_and_schedule.yml").strip()
@@ -262,6 +325,7 @@ def main() -> None:
     print(f"Control Panel running at {url}")
     if os.getenv("NO_BROWSER", "") != "1":
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    ThreadingHTTPServer.allow_reuse_address = True
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     try:
         server.serve_forever()
