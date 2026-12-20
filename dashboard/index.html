@@ -385,7 +385,7 @@
     let _inboxSignature = '';
     function renderInbox(files) {
       document.getElementById('inboxCount').textContent = files.length;
-      const sig = files.map(f => `${f.name}:${f.size_mb}:${f.clips_made}`).join('|');
+      const sig = files.map(f => `${f.name}:${f.size_mb}:${f.clips_made}:${f.drive_status || ''}`).join('|');
       if (sig === _inboxSignature) return;
       _inboxSignature = sig;
       const box = document.getElementById('inboxList');
@@ -393,13 +393,19 @@
         box.innerHTML = '<div class="sub">No downloaded videos yet. Paste links above &amp; click Download Videos.</div>';
         return;
       }
+      const badgeFor = (st) => {
+        if (st === 'In Drive') return '<span style="color:#34d399;font-weight:600;">✅ In Drive</span>';
+        if (st === 'Uploading...') return '<span style="color:#60a5fa;font-weight:600;">☁️ Uploading</span>';
+        if (st === 'Paused') return '<span style="color:#fbbf24;font-weight:600;">⏸️ Paused</span>';
+        return '<span style="color:#94a3b8;">⏳ Local</span>';
+      };
       box.innerHTML = files.map((f, i) => `
         <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 4px;border-bottom:1px solid #1b2438;gap:8px;">
           <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;flex:1;min-width:0;">
             <input type="checkbox" class="inbox-chk" value="${f.path.replace(/"/g, '&quot;')}" checked />
             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${f.name}">${i + 1}. ${f.name}</span>
           </label>
-          <span class="sub" style="white-space:nowrap;">${f.size_mb} MB · ${f.clips_made} clips</span>
+          <span class="sub" style="white-space:nowrap;">${badgeFor(f.drive_status)} · ${f.size_mb} MB · ${f.clips_made} clips</span>
           <button style="padding:2px 6px;font-size:11px;background:#3f1d24;color:#fca5a5;" onclick="deleteInboxFile('${f.path.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')">🗑️</button>
         </div>`).join('');
     }

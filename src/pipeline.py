@@ -633,7 +633,7 @@ def cache_sources_to_drive(
     """Download all YouTube URLs locally once and upload video + metadata/words to Drive/03_Source_Cache/."""
     import subprocess as _sp
 
-    clean_urls = [u.strip() for u in urls if u.strip()]
+    clean_urls = list(dict.fromkeys(u.strip() for u in urls if u.strip()))
     if not clean_urls:
         raise SystemExit("ERROR: No URLs provided for cache-drive.")
     if not os.getenv("DRIVE_FOLDER_ID", "").strip():
@@ -802,7 +802,7 @@ def download_urls_to_inbox(
     import queue as _queue
     import threading as _threading
 
-    clean_urls = [u.strip() for u in urls if u.strip()]
+    clean_urls = list(dict.fromkeys(u.strip() for u in urls if u.strip()))
     if not clean_urls:
         raise SystemExit("ERROR: No YouTube URLs provided.")
 
@@ -1037,7 +1037,7 @@ def run_round_robin_batch(
     drive_mode_ready: bool,
 ) -> int:
     """Make 1 Short from each video in order, wrapping back to the first until total_clips are done."""
-    clean_urls = [u.strip() for u in urls if u.strip()]
+    clean_urls = list(dict.fromkeys(u.strip() for u in urls if u.strip()))
     if not clean_urls:
         raise SystemExit("ERROR: No URLs provided for batch mode.")
 

@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -174,6 +175,32 @@ def _next_slots_preview(cfg: dict, state: dict, n: int = 9) -> list[str]:
     return out
 
 
+_drive_cache_lock = threading.Lock()
+_drive_cache = {"ts": 0.0, "names": set()}
+
+
+def _get_drive_cached_names() -> set[str]:
+    if not os.getenv("DRIVE_FOLDER_ID", "").strip():
+        return set()
+    now = time.time()
+    with _drive_cache_lock:
+        if now - _drive_cache["ts"] < 15.0:
+            return set(_drive_cache["names"])
+    try:
+        from src.drive_client import DriveClient
+        cfg = load_config()
+        drv = DriveClient()
+        sid = drv.ensure_subfolder(cfg["drive"].get("sources_subfolder", "03_Source_Cache"))
+        names = {f["name"] for f in drv.list_files(sid)}
+        with _drive_cache_lock:
+            _drive_cache["ts"] = now
+            _drive_cache["names"] = names
+        return names
+    except Exception:
+        with _drive_cache_lock:
+            return set(_drive_cache["names"])
+
+
 def _status_payload() -> dict:
     cfg = load_config()
     state = load_state()
@@ -194,20 +221,41 @@ def _status_payload() -> dict:
             for ext in ("*.mp4", "*.mov", "*.mkv", "*.webm"):
                 for p in sorted(search_dir.glob(ext)):
                     local_videos.append(str(p))
+    s_file = ROOT / "work" / "upload_sessions.json"
+    partial_map = {}
+    if s_file.exists():
+        try:
+            partial_map = json.loads(s_file.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    partial_uls = len(partial_map)
+    drive_names = _get_drive_cached_names()
+    active_ul_label = str((job.get("ul_progress") or {}).get("label") or "")
+
     inbox_dir = ROOT / "inbox"
     inbox_files = []
     clip_ranges = state.get("video_clip_ranges", {})
     if inbox_dir.exists():
         for ext in ("*.mp4", "*.mov", "*.mkv", "*.webm"):
             for p in sorted(inbox_dir.glob(ext)):
-                m = re.search(r"\[([A-Za-z0-9_-]{6,15})\]", p.stem)
+                m = re.search(r"\[([A-Za-z0-9_-]{6,15})\]", p.name)
                 vid = m.group(1) if m else f"local_{p.stem[:24]}"
+                drv_mp4 = f"{vid}.mp4"
+                if job.get("running") and drv_mp4 in active_ul_label and not active_ul_label.endswith("(already in Drive)"):
+                    d_status = "Uploading..."
+                elif drv_mp4 in drive_names:
+                    d_status = "In Drive"
+                elif drv_mp4 in partial_map:
+                    d_status = "Paused"
+                else:
+                    d_status = "Local"
                 inbox_files.append({
                     "name": p.name,
                     "path": str(p),
                     "size_mb": round(p.stat().st_size / (1024 * 1024), 1),
                     "video_id": vid,
                     "clips_made": len(clip_ranges.get(vid, [])),
+                    "drive_status": d_status,
                 })
     rem_urls = 0
     q_file = ROOT / "work" / "download_queue.json"
@@ -216,13 +264,6 @@ def _status_payload() -> dict:
             qd = json.loads(q_file.read_text(encoding="utf-8"))
             done_set = set(qd.get("completed_urls") or [])
             rem_urls = len([u for u in (qd.get("urls") or []) if u not in done_set])
-        except Exception:
-            pass
-    partial_uls = 0
-    s_file = ROOT / "work" / "upload_sessions.json"
-    if s_file.exists():
-        try:
-            partial_uls = len(json.loads(s_file.read_text(encoding="utf-8")))
         except Exception:
             pass
     return {
