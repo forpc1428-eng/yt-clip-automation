@@ -1,11 +1,23 @@
 {
-  "updated_at_utc": "2026-12-19T15:11:03Z",
+  "updated_at_utc": "2026-12-20T07:40:34Z",
   "keys_configured": 1,
   "healthy_models": [
-    "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite"
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite"
   ],
   "results": [
+    {
+      "model": "gemini-3.5-flash-lite",
+      "ok": true,
+      "latency_ms": 493,
+      "error": ""
+    },
+    {
+      "model": "gemini-3.1-flash-lite",
+      "ok": true,
+      "latency_ms": 438,
+      "error": ""
+    },
     {
       "model": "gemini-flash-latest",
       "ok": false,
@@ -28,31 +40,19 @@
       "model": "gemini-3.5-flash",
       "ok": false,
       "latency_ms": null,
-      "error": "504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
-    },
-    {
-      "model": "gemini-3.5-flash-lite",
-      "ok": true,
-      "latency_ms": 436,
-      "error": ""
-    },
-    {
-      "model": "gemini-3.1-flash-lite",
-      "ok": true,
-      "latency_ms": 583,
-      "error": ""
+      "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again "
     },
     {
       "model": "gemini-3.6-flash",
       "ok": false,
       "latency_ms": null,
-      "error": "504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+      "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again "
     },
     {
       "model": "gemini-3.7-flash",
       "ok": false,
       "latency_ms": null,
-      "error": "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again "
+      "error": ""
     }
   ]
 }
