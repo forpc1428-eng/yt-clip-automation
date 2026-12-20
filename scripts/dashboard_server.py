@@ -325,7 +325,7 @@ def main() -> None:
     print(f"Control Panel running at {url}")
     if os.getenv("NO_BROWSER", "") != "1":
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
-    ThreadingHTTPServer.allow_reuse_address = True
+    ThreadingHTTPServer.allow_reuse_address = os.name != "nt"
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     try:
         server.serve_forever()
