@@ -56,6 +56,21 @@
       "name": "01_mario_kart_in_real_life.mp4",
       "youtube_id": "oQ-TGGsTBsE",
       "publish_at_utc": "2026-12-22T15:00:00Z"
+    },
+    "19uYqLSDvujIQmsOxVAi5UWXTTifgovmV": {
+      "name": "01_i_bought_an_entire_grocery_store.mp4",
+      "youtube_id": "A14GBWBJrOc",
+      "publish_at_utc": "2026-12-23T04:30:00Z"
+    },
+    "1KmkzEtdpCHgXnwEcUEI3p9rwWwD3cnlj": {
+      "name": "01_the_world_s_cheapest_plane_ticket.mp4",
+      "youtube_id": "1UNe9rAsIak",
+      "publish_at_utc": "2026-12-23T10:00:00Z"
+    },
+    "1qMHBhT1OuW1Vm-zT6F4KOIHS19bkvEtK": {
+      "name": "01_the_world_s_cheapest_plane_ticket.mp4",
+      "youtube_id": "Wo7FdHqDysI",
+      "publish_at_utc": "2026-12-23T15:00:00Z"
     }
   },
   "scheduled_items": [
@@ -100,11 +115,32 @@
       "url": "https://youtube.com/shorts/oQ-TGGsTBsE",
       "publish_at_utc": "2026-12-22T15:00:00Z",
       "source_id": "1SLOtkcGliEryrSjpjq_0Hpl_EpeADzyj"
+    },
+    {
+      "video_id": "A14GBWBJrOc",
+      "title": "I Bought an Entire Grocery Store #Shorts",
+      "url": "https://youtube.com/shorts/A14GBWBJrOc",
+      "publish_at_utc": "2026-12-23T04:30:00Z",
+      "source_id": "19uYqLSDvujIQmsOxVAi5UWXTTifgovmV"
+    },
+    {
+      "video_id": "1UNe9rAsIak",
+      "title": "The World's Cheapest Plane Ticket #Shorts",
+      "url": "https://youtube.com/shorts/1UNe9rAsIak",
+      "publish_at_utc": "2026-12-23T10:00:00Z",
+      "source_id": "1KmkzEtdpCHgXnwEcUEI3p9rwWwD3cnlj"
+    },
+    {
+      "video_id": "Wo7FdHqDysI",
+      "title": "The World's Cheapest Plane Ticket #Shorts",
+      "url": "https://youtube.com/shorts/Wo7FdHqDysI",
+      "publish_at_utc": "2026-12-23T15:00:00Z",
+      "source_id": "1qMHBhT1OuW1Vm-zT6F4KOIHS19bkvEtK"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2026-12-22T15:00:00Z",
+  "last_scheduled_utc": "2026-12-23T15:00:00Z",
   "history": [],
   "video_clip_ranges": {
     "hUYP14z7zOQ": [
