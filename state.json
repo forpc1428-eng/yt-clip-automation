@@ -41,6 +41,21 @@
       "name": "01_mrbeast_s_epic_battle_royale_india_v.mp4",
       "youtube_id": "NTjtWC6UVkM",
       "publish_at_utc": "2026-12-21T15:00:00Z"
+    },
+    "1vibXl6CY6bxqOA4qtuNGSswzF4wKJfmo": {
+      "name": "01_mrbeast_s_epic_battle_royale_india_v.mp4",
+      "youtube_id": "P2hPd0H9nGs",
+      "publish_at_utc": "2026-12-22T04:30:00Z"
+    },
+    "1G2hUGZjMtFngmGZTldlhmuuhFsR0pWzR": {
+      "name": "01_mario_kart_in_real_life.mp4",
+      "youtube_id": "IBNNPsL8Dz0",
+      "publish_at_utc": "2026-12-22T10:00:00Z"
+    },
+    "1SLOtkcGliEryrSjpjq_0Hpl_EpeADzyj": {
+      "name": "01_mario_kart_in_real_life.mp4",
+      "youtube_id": "oQ-TGGsTBsE",
+      "publish_at_utc": "2026-12-22T15:00:00Z"
     }
   },
   "scheduled_items": [
@@ -64,11 +79,32 @@
       "url": "https://youtube.com/shorts/NTjtWC6UVkM",
       "publish_at_utc": "2026-12-21T15:00:00Z",
       "source_id": "171OpRjrfs8UDDhKuZ-S8XvgT6K6iLw2r"
+    },
+    {
+      "video_id": "P2hPd0H9nGs",
+      "title": "MrBeast's Epic Battle Royale: India vs. France vs. USA #Shorts",
+      "url": "https://youtube.com/shorts/P2hPd0H9nGs",
+      "publish_at_utc": "2026-12-22T04:30:00Z",
+      "source_id": "1vibXl6CY6bxqOA4qtuNGSswzF4wKJfmo"
+    },
+    {
+      "video_id": "IBNNPsL8Dz0",
+      "title": "Mario Kart in Real Life #Shorts",
+      "url": "https://youtube.com/shorts/IBNNPsL8Dz0",
+      "publish_at_utc": "2026-12-22T10:00:00Z",
+      "source_id": "1G2hUGZjMtFngmGZTldlhmuuhFsR0pWzR"
+    },
+    {
+      "video_id": "oQ-TGGsTBsE",
+      "title": "Mario Kart in Real Life #Shorts",
+      "url": "https://youtube.com/shorts/oQ-TGGsTBsE",
+      "publish_at_utc": "2026-12-22T15:00:00Z",
+      "source_id": "1SLOtkcGliEryrSjpjq_0Hpl_EpeADzyj"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2026-12-21T15:00:00Z",
+  "last_scheduled_utc": "2026-12-22T15:00:00Z",
   "history": [],
   "video_clip_ranges": {
     "hUYP14z7zOQ": [
