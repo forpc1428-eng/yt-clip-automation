@@ -31,5 +31,21 @@
   "recent_clips": [],
   "uploaded_clip_keys": {},
   "last_scheduled_utc": null,
-  "history": []
+  "history": [],
+  "video_clip_ranges": {
+    "hUYP14z7zOQ": [
+      [
+        1202.5,
+        1238.5
+      ],
+      [
+        1202.0,
+        1236.0
+      ],
+      [
+        23.0,
+        60.0
+      ]
+    ]
+  }
 }
