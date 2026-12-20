@@ -26,11 +26,49 @@
       "processed_at_utc": "2026-12-19T18:35:43Z"
     }
   },
-  "published_drive_files": {},
-  "scheduled_items": [],
+  "published_drive_files": {
+    "1DG93a3BT-n3K_MWNyQCSsQBLSMvFFLRg": {
+      "name": "01_mrbeast_s_epic_fortnite_battle_royal.mp4",
+      "youtube_id": "ZIFKQkuVCvY",
+      "publish_at_utc": "2026-12-21T04:30:00Z"
+    },
+    "1IXXVSpEmMlXf_BkOUmDhntzV54IATU5b": {
+      "name": "01_mrbeast_s_epic_fortnite_battle_royal.mp4",
+      "youtube_id": "8DGABAxic6M",
+      "publish_at_utc": "2026-12-21T10:00:00Z"
+    },
+    "171OpRjrfs8UDDhKuZ-S8XvgT6K6iLw2r": {
+      "name": "01_mrbeast_s_epic_battle_royale_india_v.mp4",
+      "youtube_id": "NTjtWC6UVkM",
+      "publish_at_utc": "2026-12-21T15:00:00Z"
+    }
+  },
+  "scheduled_items": [
+    {
+      "video_id": "ZIFKQkuVCvY",
+      "title": "MrBeast's Epic Fortnite Battle Royale #Shorts",
+      "url": "https://youtube.com/shorts/ZIFKQkuVCvY",
+      "publish_at_utc": "2026-12-21T04:30:00Z",
+      "source_id": "1DG93a3BT-n3K_MWNyQCSsQBLSMvFFLRg"
+    },
+    {
+      "video_id": "8DGABAxic6M",
+      "title": "MrBeast's Epic Fortnite Battle Royale #Shorts",
+      "url": "https://youtube.com/shorts/8DGABAxic6M",
+      "publish_at_utc": "2026-12-21T10:00:00Z",
+      "source_id": "1IXXVSpEmMlXf_BkOUmDhntzV54IATU5b"
+    },
+    {
+      "video_id": "NTjtWC6UVkM",
+      "title": "MrBeast's Epic Battle Royale: India vs. France vs. USA #Shorts",
+      "url": "https://youtube.com/shorts/NTjtWC6UVkM",
+      "publish_at_utc": "2026-12-21T15:00:00Z",
+      "source_id": "171OpRjrfs8UDDhKuZ-S8XvgT6K6iLw2r"
+    }
+  ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": null,
+  "last_scheduled_utc": "2026-12-21T15:00:00Z",
   "history": [],
   "video_clip_ranges": {
     "hUYP14z7zOQ": [
