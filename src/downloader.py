@@ -269,8 +269,8 @@ def download_full_video(video_url: str, out_path: Path, work_dir: Path, max_heig
     )
     cmd = _base_ytdlp_cmd(work_dir) + [
         "-f", fmt,
+        "-N", "8",
         "--merge-output-format", "mp4",
-        "--sleep-requests", "1",
         "-o", str(out_path),
         video_url,
     ]

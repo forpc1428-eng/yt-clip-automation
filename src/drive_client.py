@@ -37,7 +37,7 @@ class DriveClient:
     def upload_file(self, local_path: Path, parent_id: str, mime_type: str = "video/mp4") -> dict:
         def _do():
             meta = {"name": local_path.name, "parents": [parent_id]}
-            media = MediaFileUpload(str(local_path), mimetype=mime_type, resumable=True, chunksize=8 * 1024 * 1024)
+            media = MediaFileUpload(str(local_path), mimetype=mime_type, resumable=True, chunksize=32 * 1024 * 1024)
             req = self.service.files().create(body=meta, media_body=media, fields="id, name, webViewLink")
             resp = None
             while resp is None:
