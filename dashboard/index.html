@@ -125,6 +125,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
               <label style="margin:0;">Downloaded Videos (<code>inbox/</code>) — <span id="inboxCount">0</span> ready</label>
               <div>
+                <button style="padding:4px 8px;font-size:12px;" onclick="openFolder('inbox')">📂 Open Folder</button>
                 <button style="padding:4px 8px;font-size:12px;" onclick="toggleAllInbox(true)">All</button>
                 <button style="padding:4px 8px;font-size:12px;" onclick="toggleAllInbox(false)">None</button>
               </div>
@@ -367,6 +368,13 @@
           <span class="sub" style="white-space:nowrap;">${f.size_mb} MB · ${f.clips_made} clips</span>
           <button style="padding:2px 6px;font-size:11px;background:#3f1d24;color:#fca5a5;" onclick="deleteInboxFile('${f.path.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')">🗑️</button>
         </div>`).join('');
+    }
+
+    async function openFolder(which) {
+      await fetch('/api/open_folder', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder: which }),
+      });
     }
 
     function toggleAllInbox(checked) {

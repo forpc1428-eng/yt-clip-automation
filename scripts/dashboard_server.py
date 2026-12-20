@@ -387,6 +387,15 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json({"ok": True})
             return
 
+        if self.path == "/api/open_folder":
+            which = str(body.get("folder") or "inbox").strip()
+            target = ROOT / ("output" if which == "output" else "inbox")
+            target.mkdir(parents=True, exist_ok=True)
+            if os.name == "nt":
+                os.startfile(str(target))
+            self._send_json({"ok": True, "path": str(target)})
+            return
+
         if self.path == "/api/delete_inbox":
             target = Path(str(body.get("path") or "")).resolve()
             inbox_root = (ROOT / "inbox").resolve()
