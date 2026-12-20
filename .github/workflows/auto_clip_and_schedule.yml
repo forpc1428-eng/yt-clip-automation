@@ -6,6 +6,10 @@ on:
     - cron: "0 */6 * * *"
   workflow_dispatch:
     inputs:
+      mode:
+        description: "Pipeline mode (auto, cloud-batch, publish-drive, url)"
+        required: false
+        default: "auto"
       video_url:
         description: "Paste ANY YouTube URL (leave blank to auto-pick latest MrBeast video)"
         required: false
@@ -57,7 +61,7 @@ concurrency:
 jobs:
   clip-and-schedule:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 180
 
     steps:
       - name: Checkout repository
@@ -98,6 +102,7 @@ jobs:
           CAPTIONS_ENABLED: ${{ inputs.captions || 'true' }}
           HOOK_OVERLAY_ENABLED: ${{ inputs.hook_overlay || 'true' }}
           POSTS_PER_DAY: ${{ inputs.posts_per_day || '3' }}
+          INPUT_MODE: ${{ inputs.mode || 'auto' }}
           INPUT_VIDEO_URL: ${{ inputs.video_url }}
           INPUT_NUM_CLIPS: ${{ inputs.num_clips }}
           INPUT_MIN_SEC: ${{ inputs.min_sec }}
@@ -105,12 +110,17 @@ jobs:
           INPUT_FORCE: ${{ inputs.force }}
         run: |
           ARGS=()
-          if [ -n "$INPUT_VIDEO_URL" ]; then
+          if [ "$INPUT_MODE" = "cloud-batch" ]; then
+            ARGS+=(--mode cloud-batch --total-clips "${INPUT_NUM_CLIPS:-30}")
+          elif [ "$INPUT_MODE" = "publish-drive" ]; then
+            ARGS+=(--mode publish-drive)
+          elif [ -n "$INPUT_VIDEO_URL" ]; then
             ARGS+=(--mode url --url "$INPUT_VIDEO_URL")
+            [ -n "$INPUT_NUM_CLIPS" ] && ARGS+=(--count "$INPUT_NUM_CLIPS")
           else
             ARGS+=(--mode auto)
+            [ -n "$INPUT_NUM_CLIPS" ] && ARGS+=(--count "$INPUT_NUM_CLIPS")
           fi
-          [ -n "$INPUT_NUM_CLIPS" ] && ARGS+=(--count "$INPUT_NUM_CLIPS")
           [ -n "$INPUT_MIN_SEC" ] && ARGS+=(--min-sec "$INPUT_MIN_SEC")
           [ -n "$INPUT_MAX_SEC" ] && ARGS+=(--max-sec "$INPUT_MAX_SEC")
           [ "$INPUT_FORCE" = "true" ] && ARGS+=(--force)

@@ -473,6 +473,7 @@ def _process_local_video(
     output_dir: Path,
     work_dir: Path,
     drive_mode_ready: bool = False,
+    meta_override: dict | None = None,
 ) -> dict:
     """Clip a local .mp4/.mkv/.mov file directly (zero YouTube download needed!)."""
     import subprocess
@@ -481,13 +482,16 @@ def _process_local_video(
     if not local_path.exists():
         raise FileNotFoundError(f"Local video not found: {local_path}")
 
-    cap = cv2.VideoCapture(str(local_path))
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    frames = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
-    duration = float(frames / fps) if fps > 0 else 0.0
-    cap.release()
+    if meta_override and meta_override.get("duration"):
+        duration = float(meta_override["duration"])
+    else:
+        cap = cv2.VideoCapture(str(local_path))
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        frames = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
+        duration = float(frames / fps) if fps > 0 else 0.0
+        cap.release()
 
-    vid = f"local_{slugify(local_path.stem, 24)}"
+    vid = str((meta_override or {}).get("video_id") or f"local_{slugify(local_path.stem, 24)}")
     vid_work = work_dir / vid
     vid_work.mkdir(parents=True, exist_ok=True)
 
@@ -500,13 +504,18 @@ def _process_local_video(
 
     meta = {
         "video_id": vid,
-        "title": local_path.stem.replace("_", " ").replace("-", " ").strip() or "Highlight",
+        "title": str((meta_override or {}).get("title") or local_path.stem.replace("_", " ").replace("-", " ").strip() or "Highlight"),
         "duration": duration,
-        "url": "",
-        "heatmap": [],
+        "url": str((meta_override or {}).get("url") or ""),
+        "heatmap": list((meta_override or {}).get("heatmap") or []),
     }
+    words = list((meta_override or {}).get("words") or [])
+    prev_ranges = [tuple(r) for r in state.get("video_clip_ranges", {}).get(vid, []) if isinstance(r, (list, tuple)) and len(r) == 2]
     print(f"[2/5] Picking top {count} high-retention Shorts moments (30-58s)...")
-    picked, picker_used = select_best_clips(meta, [], audio_path, cfg, count=count, min_sec=min_sec, max_sec=max_sec)
+    picked, picker_used = select_best_clips(
+        meta, [], audio_path, cfg, count=count, min_sec=min_sec, max_sec=max_sec,
+        excluded_ranges=prev_ranges or None,
+    )
     if not picked:
         raise RuntimeError(f"No valid clips picked for {local_path.name}")
     print(f"      Selected {len(picked)} clip(s) via [{picker_used}]")
@@ -523,17 +532,18 @@ def _process_local_video(
         out_name = f"{idx:02d}_{c['slug']}.mp4"
         out_path = batch_out / out_name
         ass_path = None
-        if hook_on:
+        use_caps = bool(captions_on and words)
+        if hook_on or use_caps:
             ass_path = build_premium_ass(
                 out_ass_path=vid_work / f"clip_{idx:02d}.ass",
-                words=[],
+                words=words,
                 clip_start=c["start"],
                 clip_end=c["end"],
                 cfg=cfg,
                 hook_text=c.get("hook_text", ""),
                 play_res_x=target_w,
                 play_res_y=target_h,
-                captions_enabled=False,
+                captions_enabled=use_caps,
                 hook_enabled=hook_on,
             )
         info = render_smart_short(
@@ -606,9 +616,140 @@ def _process_local_video(
             sc_p.write_text(json.dumps(sidecar, indent=2), encoding="utf-8")
             drive_client.upload_file(sc_p, target_folder_id, mime_type="application/json")
 
+    ranges_bucket = state.setdefault("video_clip_ranges", {}).setdefault(vid, [])
+    for c in picked:
+        ranges_bucket.append([round(float(c["start"]), 2), round(float(c["end"]), 2)])
     save_state(state)
     shutil.rmtree(vid_work, ignore_errors=True)
     return {"clips": rendered_clips, "drive_folder": drive_folder_link}
+
+
+def cache_sources_to_drive(urls: list[str], cfg: dict, work_dir: Path) -> int:
+    """Download all YouTube URLs locally once and upload video + metadata/words to Drive/03_Source_Cache/."""
+    clean_urls = [u.strip() for u in urls if u.strip()]
+    if not clean_urls:
+        raise SystemExit("ERROR: No URLs provided for cache-drive.")
+    if not os.getenv("DRIVE_FOLDER_ID", "").strip():
+        raise SystemExit("ERROR: DRIVE_FOLDER_ID is required to cache videos to Google Drive.")
+
+    drv = DriveClient()
+    sources_id = drv.ensure_subfolder(cfg["drive"].get("sources_subfolder", "03_Source_Cache"))
+    max_h = int(cfg["drive"].get("source_max_height", 2160))
+    cached = 0
+
+    for idx, u in enumerate(clean_urls, start=1):
+        print(f"\n[cache-drive {idx}/{len(clean_urls)}] Preparing {u}")
+        vid_work = work_dir / f"cache_{idx:02d}"
+        vid_work.mkdir(parents=True, exist_ok=True)
+        try:
+            meta = fetch_video_metadata(u, vid_work)
+            vid = meta["video_id"]
+            mp4_name = f"{vid}.mp4"
+            meta_name = f"{vid}.meta.json"
+
+            if drv.find_file_by_name(mp4_name, sources_id):
+                print(f"      Already in Drive/03_Source_Cache/{mp4_name} (skipped download)")
+            else:
+                local_mp4 = vid_work / mp4_name
+                print(f"      Downloading full {max_h}p English source -> uploading to Drive/03_Source_Cache/{mp4_name}...")
+                download_full_video(u, local_mp4, vid_work, max_height=max_h, audio_format_id=meta.get("en_audio_format_id"))
+                drv.upload_file(local_mp4, sources_id, mime_type="video/mp4")
+                print(f"      Saved {mp4_name} to Drive!")
+
+            if not drv.find_file_by_name(meta_name, sources_id):
+                words = parse_json3_words(meta.get("sub_path"))[:4000] if meta.get("sub_path") else []
+                meta_payload = {
+                    "video_id": vid,
+                    "title": meta.get("title", vid),
+                    "duration": meta.get("duration", 0),
+                    "url": meta.get("url", u),
+                    "heatmap": meta.get("heatmap") or [],
+                    "words": words,
+                }
+                local_meta = vid_work / meta_name
+                local_meta.write_text(json.dumps(meta_payload, ensure_ascii=False), encoding="utf-8")
+                drv.upload_file(local_meta, sources_id, mime_type="application/json")
+                print(f"      Saved {meta_name} ({len(words)} words) to Drive!")
+            cached += 1
+        except Exception as exc:
+            print(f"[cache-drive warn] Skipped {u}: {exc}")
+        finally:
+            shutil.rmtree(vid_work, ignore_errors=True)
+
+    print(f"\n[cache-drive] Done! {cached}/{len(clean_urls)} source videos ready in Drive/03_Source_Cache/.")
+    return cached
+
+
+def run_cloud_batch_from_drive(
+    total_clips: int,
+    cfg: dict,
+    state: dict,
+    min_sec: float | None,
+    max_sec: float | None,
+    do_drive: bool,
+    do_schedule: bool,
+    posts_per_day: int | None,
+    captions_on: bool,
+    hook_on: bool,
+    out_dir: Path,
+    work_dir: Path,
+) -> int:
+    """Round-robin clip & schedule total_clips Shorts directly from Drive/03_Source_Cache/ (zero YouTube calls)."""
+    if not os.getenv("DRIVE_FOLDER_ID", "").strip():
+        raise SystemExit("ERROR: DRIVE_FOLDER_ID is required for cloud-batch.")
+
+    drv = DriveClient()
+    sources_id = drv.ensure_subfolder(cfg["drive"].get("sources_subfolder", "03_Source_Cache"))
+    video_files = drv.list_files(sources_id, mime_prefix="video/")
+    if not video_files:
+        raise SystemExit("ERROR: No cached videos found in Drive/03_Source_Cache/. Run PC Cache->Drive first.")
+
+    cache_dir = work_dir / "cloud_cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    made = 0
+    round_num = 1
+    meta_cache: dict[str, dict] = {}
+
+    while made < total_clips:
+        made_this_round = 0
+        print(f"\n=== CLOUD ROUND {round_num} ({made}/{total_clips} clips done across {len(video_files)} Drive videos) ===")
+        for idx, vf in enumerate(video_files, start=1):
+            if made >= total_clips:
+                break
+            vname = vf["name"]
+            vid = Path(vname).stem
+            local_mp4 = cache_dir / vname
+            print(f"[cloud {idx}/{len(video_files)}] {vname}")
+            try:
+                if not local_mp4.exists():
+                    print(f"      Downloading {vname} from Drive/03_Source_Cache/...")
+                    drv.download_file(vf["id"], local_mp4)
+                if vid not in meta_cache:
+                    meta_file = drv.find_file_by_name(f"{vid}.meta.json", sources_id)
+                    if meta_file:
+                        local_meta = cache_dir / f"{vid}.meta.json"
+                        drv.download_file(meta_file["id"], local_meta)
+                        meta_cache[vid] = json.loads(local_meta.read_text(encoding="utf-8"))
+                    else:
+                        meta_cache[vid] = {"video_id": vid}
+
+                res = _process_local_video(
+                    local_mp4, cfg, state, 1, min_sec, max_sec,
+                    do_drive, do_schedule, posts_per_day, captions_on, hook_on,
+                    out_dir, work_dir, drive_mode_ready=True, meta_override=meta_cache[vid],
+                )
+                n_new = len(res.get("clips") or [])
+                made += n_new
+                made_this_round += n_new
+            except Exception as exc:
+                print(f"[cloud warn] Skipped {vname} this round: {exc}")
+        if made_this_round == 0:
+            print("[cloud-batch] No more unique clips available across Drive sources; stopping.")
+            break
+        round_num += 1
+
+    print(f"\n[cloud-batch] Finished! Total Shorts created: {made}/{total_clips}")
+    return made
 
 
 def run_round_robin_batch(
@@ -662,7 +803,7 @@ def run_round_robin_batch(
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Smart 2K 24/7 YouTube Shorts Clipper & Scheduler")
-    p.add_argument("--mode", choices=["auto", "url", "batch", "local", "publish-drive"], default="auto")
+    p.add_argument("--mode", choices=["auto", "url", "batch", "cache-drive", "cloud-batch", "local", "publish-drive"], default="auto")
     p.add_argument("--url", default="", help="Specific YouTube video URL (for --mode url)")
     p.add_argument("--urls-file", default="", help="Path to text file with 1 YouTube URL per line (for --mode batch)")
     p.add_argument("--total-clips", type=int, default=20, help="Total Shorts to produce in --mode batch")
@@ -709,6 +850,21 @@ def main() -> None:
 
     if args.mode == "publish-drive":
         publish_from_drive_ready(cfg, state, limit=ppd, work_dir=work_dir)
+        return
+
+    if args.mode == "cache-drive":
+        uf = Path(args.urls_file.strip())
+        if not uf.exists():
+            raise SystemExit(f"ERROR: urls-file not found: {uf}")
+        url_list = [ln.strip() for ln in uf.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#")]
+        cache_sources_to_drive(url_list, cfg, work_dir)
+        return
+
+    if args.mode == "cloud-batch":
+        run_cloud_batch_from_drive(
+            args.total_clips, cfg, state, args.min_sec, args.max_sec,
+            do_drive, do_schedule, ppd, captions_on, hook_on, out_dir, work_dir,
+        )
         return
 
     if args.mode == "batch" or args.urls_file.strip():

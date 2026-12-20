@@ -29,7 +29,9 @@ _active_proc: subprocess.Popen | None = None
 
 def _infer_stage(line: str) -> str | None:
     low = line.lower()
-    if "=== round" in low or "[batch" in low:
+    if "[cache-drive" in low:
+        return line.strip()
+    if "=== round" in low or "=== cloud round" in low or "[batch" in low or "[cloud " in low:
         return line.strip()
     if "[1/6]" in low:
         return "Fetching video metadata..."
@@ -67,7 +69,7 @@ def _append_log(line: str) -> None:
             _job_state["logs"] = _job_state["logs"][-250:]
 
 
-def _run_local_pipeline(args: list[str]) -> None:
+def _run_local_pipeline(args: list[str], post_dispatch: list[str] | None = None) -> None:
     global _active_proc
     with _job_lock:
         _job_state["running"] = True
@@ -94,9 +96,22 @@ def _run_local_pipeline(args: list[str]) -> None:
         for line in proc.stdout:
             _append_log(line)
         rc = proc.wait()
+        if rc == 0 and post_dispatch:
+            _append_log("[cloud] All sources cached in Drive! Triggering GitHub Cloud batch...")
+            res = subprocess.run(post_dispatch, cwd=str(ROOT), capture_output=True, text=True)
+            if res.returncode == 0:
+                _append_log(f"[cloud] Triggered GitHub Actions cloud-batch! {res.stdout.strip()}")
+                with _job_lock:
+                    _job_state["stage"] = "Sources saved to Drive & Cloud Editing Started!"
+            else:
+                _append_log(f"[cloud error] {res.stderr.strip() or res.stdout.strip()}")
+                rc = res.returncode
         with _job_lock:
             _job_state["exit_code"] = rc
-            _job_state["stage"] = "Finished" if rc == 0 else f"Exited ({rc})"
+            if rc != 0:
+                _job_state["stage"] = f"Exited ({rc})"
+            elif not post_dispatch:
+                _job_state["stage"] = "Finished"
             _job_state["logs"].append(f"[done] exit code = {rc}")
     except Exception as exc:
         with _job_lock:
@@ -287,6 +302,40 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, "was_running": was_running})
             return
 
+        if self.path == "/api/cache_and_cloud":
+            with _job_lock:
+                if _job_state["running"]:
+                    self._send_json({"error": "A job is already running"}, 409)
+                    return
+            repo = os.getenv("GITHUB_REPO", "").strip()
+            wf = os.getenv("GITHUB_WORKFLOW_FILE", "auto_clip_and_schedule.yml").strip()
+            if not repo:
+                self._send_json({"error": "Set GITHUB_REPO in .env first (e.g. username/yt-clip-automation)"}, 400)
+                return
+            raw_urls = [ln.strip() for ln in str(body.get("video_url") or "").splitlines() if ln.strip()]
+            if not raw_urls:
+                self._send_json({"error": "Paste at least 1 YouTube URL first"}, 400)
+                return
+            batch_file = ROOT / "work" / "batch_urls.txt"
+            batch_file.parent.mkdir(parents=True, exist_ok=True)
+            batch_file.write_text("\n".join(raw_urls) + "\n", encoding="utf-8")
+            cache_cmd = [sys.executable, "-u", "-m", "src.pipeline", "--mode", "cache-drive", "--urls-file", str(batch_file)]
+            gh_args = [
+                "gh", "workflow", "run", wf, "--repo", repo,
+                "-f", "mode=cloud-batch",
+                "-f", f"num_clips={int(body.get('num_clips') or 30)}",
+                "-f", f"min_sec={body.get('min_sec') or 30}",
+                "-f", f"max_sec={body.get('max_sec') or 58}",
+                "-f", "drive_upload=true",
+                "-f", f"yt_schedule={'true' if body.get('yt_schedule', True) else 'false'}",
+                "-f", f"captions={'true' if body.get('captions', True) else 'false'}",
+                "-f", f"hook_overlay={'true' if body.get('hook', True) else 'false'}",
+                "-f", f"posts_per_day={int(body.get('posts_per_day') or 3)}",
+            ]
+            threading.Thread(target=_run_local_pipeline, args=(cache_cmd, gh_args), daemon=True).start()
+            self._send_json({"ok": True, "count": len(raw_urls)})
+            return
+
         if self.path == "/api/dispatch":
             repo = os.getenv("GITHUB_REPO", "").strip()
             wf = os.getenv("GITHUB_WORKFLOW_FILE", "auto_clip_and_schedule.yml").strip()
@@ -294,10 +343,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"error": "Set GITHUB_REPO in .env first (e.g. username/yt-clip-automation)"}, 400)
                 return
 
+            raw_url_str = str(body.get("video_url") or "").strip()
+            gh_mode = "url" if raw_url_str else "cloud-batch"
             gh_args = [
                 "gh", "workflow", "run", wf, "--repo", repo,
-                "-f", f"video_url={str(body.get('video_url') or '').strip()}",
-                "-f", f"num_clips={int(body.get('num_clips') or 3)}",
+                "-f", f"mode={gh_mode}",
+                "-f", f"video_url={raw_url_str}",
+                "-f", f"num_clips={int(body.get('num_clips') or 30)}",
                 "-f", f"min_sec={body.get('min_sec') or 30}",
                 "-f", f"max_sec={body.get('max_sec') or 58}",
                 "-f", f"drive_upload={'true' if body.get('drive_upload', True) else 'false'}",

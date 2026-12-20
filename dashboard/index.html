@@ -158,7 +158,8 @@
 
           <div class="actions">
             <button class="btn-gold" onclick="runLocal()">Run Here (Test Now)</button>
-            <button class="btn-blue" onclick="dispatchCloud()">Send to GitHub 24/7 Cloud</button>
+            <button class="btn-blue" onclick="cacheAndCloud()">Save All to Drive -> Cloud Edit</button>
+            <button class="btn-blue" style="opacity:.82;" onclick="dispatchCloud()">Cloud Only (Drive Cache)</button>
             <button id="stopBtn" style="background:#ef4444;color:#fff;display:none;" onclick="stopLocal()">Stop Running Job</button>
           </div>
           <div class="msg" id="actionMsg"></div>
@@ -326,6 +327,20 @@
       });
       const data = await res.json();
       m.textContent = data.ok ? 'Running locally — watch Live Console below.' : (data.error || 'Error');
+      refresh();
+    }
+
+    async function cacheAndCloud() {
+      const m = document.getElementById('actionMsg');
+      m.textContent = 'Downloading all videos to Drive first, then triggering Cloud...';
+      const res = await fetch('/api/cache_and_cloud', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload()),
+      });
+      const data = await res.json();
+      m.textContent = data.ok
+        ? `Caching ${data.count} videos to Drive -> will auto-start Cloud batch! Watch Live Console.`
+        : (data.error || 'Error');
       refresh();
     }
 
