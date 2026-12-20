@@ -802,6 +802,15 @@ def download_urls_to_inbox(urls: list[str], cfg: dict, work_dir: Path, inbox_dir
     meta_dir.mkdir(parents=True, exist_ok=True)
     max_h = int(cfg["drive"].get("source_max_height", 2160))
     downloaded = 0
+    drv = None
+    sources_id = None
+    if cfg.get("drive", {}).get("enabled", True) and os.getenv("DRIVE_FOLDER_ID", "").strip():
+        try:
+            drv = DriveClient()
+            sources_id = drv.ensure_subfolder(cfg["drive"].get("sources_subfolder", "03_Source_Cache"))
+        except Exception as exc:
+            print(f"[download-inbox warn] Drive init skipped ({exc})", flush=True)
+            drv = None
 
     for idx, u in enumerate(clean_urls, start=1):
         print(f"\n[download-inbox {idx}/{len(clean_urls)}] Fetching info: {u}", flush=True)
@@ -837,6 +846,20 @@ def download_urls_to_inbox(urls: list[str], cfg: dict, work_dir: Path, inbox_dir
                     "heatmap": meta.get("heatmap") or [],
                     "words": words,
                 }, ensure_ascii=False), encoding="utf-8")
+
+            if drv is not None and sources_id:
+                try:
+                    drv_mp4 = f"{vid}.mp4"
+                    drv_meta = f"{vid}.meta.json"
+                    if not drv.find_file_by_name(drv_mp4, sources_id):
+                        print(f"[download-inbox] Uploading {out_mp4.name} -> Drive/03_Source_Cache/{drv_mp4}...", flush=True)
+                        drv.upload_file(out_mp4, sources_id, mime_type="video/mp4", drive_name=drv_mp4)
+                    if meta_file.exists() and not drv.find_file_by_name(drv_meta, sources_id):
+                        drv.upload_file(meta_file, sources_id, mime_type="application/json", drive_name=drv_meta)
+                    print(f"[download-inbox] Synced {drv_mp4} to Google Drive!", flush=True)
+                except Exception as exc:
+                    print(f"[download-inbox warn] Drive upload skipped for {vid}: {exc}", flush=True)
+
             downloaded += 1
             pct = round(100.0 * idx / len(clean_urls), 1)
             print(f"[clip-progress] done={idx}/{len(clean_urls)} pct={pct} eta=calculating...", flush=True)
