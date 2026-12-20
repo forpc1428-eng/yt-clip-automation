@@ -8,6 +8,9 @@ cookies.txt
 # Runtime artifacts
 work/
 output/
+inbox/
+mrbeast-clips/
+yt-clip-panel/
 *.mp4
 *.m4a
 *.webm
