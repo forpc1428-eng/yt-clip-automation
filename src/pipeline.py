@@ -72,8 +72,10 @@ def _process_video(
     audio_path = download_full_audio(video_url, vid_work, meta["video_id"], audio_format_id=meta.get("en_audio_format_id"))
 
     print(f"[3/6] Picking top {count} high-retention Shorts moments (30-58s)...")
+    prev_ranges = [(float(r[0]), float(r[1])) for r in state.get("video_clip_ranges", {}).get(meta["video_id"], [])]
     picked, picker_used = select_best_clips(
-        meta, entries, audio_path, cfg, count=count, min_sec=min_sec, max_sec=max_sec
+        meta, entries, audio_path, cfg, count=count, min_sec=min_sec, max_sec=max_sec,
+        excluded_ranges=prev_ranges,
     )
     if not picked:
         raise RuntimeError(f"No valid clips selected for {video_url}")
@@ -292,6 +294,11 @@ def _process_video(
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
     if drive_client is not None and not drive_mode_ready and target_folder_id:
         drive_client.upload_file(manifest_path, target_folder_id, mime_type="application/json")
+
+    # Record clipped ranges so round-robin repeat passes never duplicate timestamps
+    v_ranges = state.setdefault("video_clip_ranges", {}).setdefault(meta["video_id"], [])
+    for cl in rendered_clips:
+        v_ranges.append([cl["start"], cl["end"]])
 
     # Save rich per-clip records (Drive direct video link + YouTube schedule status) for live dashboard
     recent = state.setdefault("recent_clips", [])
@@ -604,10 +611,61 @@ def _process_local_video(
     return {"clips": rendered_clips, "drive_folder": drive_folder_link}
 
 
+def run_round_robin_batch(
+    urls: list[str],
+    total_clips: int,
+    cfg: dict,
+    state: dict,
+    min_sec: float | None,
+    max_sec: float | None,
+    do_drive: bool,
+    do_schedule: bool,
+    posts_per_day: int | None,
+    captions_on: bool,
+    hook_on: bool,
+    out_dir: Path,
+    work_dir: Path,
+    drive_mode_ready: bool,
+) -> int:
+    """Make 1 Short from each video in order, wrapping back to the first until total_clips are done."""
+    clean_urls = [u.strip() for u in urls if u.strip()]
+    if not clean_urls:
+        raise SystemExit("ERROR: No URLs provided for batch mode.")
+
+    made = 0
+    round_num = 1
+    while made < total_clips:
+        made_this_round = 0
+        print(f"\n=== ROUND {round_num} ({made}/{total_clips} clips done across {len(clean_urls)} videos) ===")
+        for idx, u in enumerate(clean_urls, start=1):
+            if made >= total_clips:
+                break
+            print(f"[batch {idx}/{len(clean_urls)}] Processing 1 Short from {u}")
+            try:
+                res = _process_video(
+                    u, cfg, state, 1, min_sec, max_sec,
+                    do_drive, do_schedule, posts_per_day, captions_on, hook_on, True,
+                    out_dir, work_dir, drive_mode_ready=drive_mode_ready,
+                )
+                n_new = len(res.get("clips") or [])
+                made += n_new
+                made_this_round += n_new
+            except Exception as exc:
+                print(f"[batch warn] Skipped {u} this round: {exc}")
+        if made_this_round == 0:
+            print("[batch] No more unique clips available across given videos; stopping.")
+            break
+        round_num += 1
+    print(f"\n[batch] Finished! Total Shorts created: {made}/{total_clips}")
+    return made
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="Smart 2K 24/7 YouTube Shorts Clipper & Scheduler")
-    p.add_argument("--mode", choices=["auto", "url", "local", "publish-drive"], default="auto")
+    p.add_argument("--mode", choices=["auto", "url", "batch", "local", "publish-drive"], default="auto")
     p.add_argument("--url", default="", help="Specific YouTube video URL (for --mode url)")
+    p.add_argument("--urls-file", default="", help="Path to text file with 1 YouTube URL per line (for --mode batch)")
+    p.add_argument("--total-clips", type=int, default=20, help="Total Shorts to produce in --mode batch")
     p.add_argument("--local-file", default="", help="Path to local .mp4/.mov/.mkv file (for --mode local)")
     p.add_argument("--count", type=int, default=None, help="Number of clips to create")
     p.add_argument("--min-sec", type=float, default=None, help="Min clip duration (default 30s)")
@@ -651,6 +709,18 @@ def main() -> None:
 
     if args.mode == "publish-drive":
         publish_from_drive_ready(cfg, state, limit=ppd, work_dir=work_dir)
+        return
+
+    if args.mode == "batch" or args.urls_file.strip():
+        uf = Path(args.urls_file.strip())
+        if not uf.exists():
+            raise SystemExit(f"ERROR: urls-file not found: {uf}")
+        url_list = [ln.strip() for ln in uf.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#")]
+        run_round_robin_batch(
+            url_list, args.total_clips, cfg, state, args.min_sec, args.max_sec,
+            do_drive, do_schedule, ppd, captions_on, hook_on, out_dir, work_dir,
+            drive_mode_ready=args.drive_ready,
+        )
         return
 
     if args.mode == "local" or args.local_file.strip():

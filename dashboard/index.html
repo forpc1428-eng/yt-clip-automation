@@ -114,16 +114,16 @@
       <div>
         <div class="card">
           <h2>Create / Test Custom Video</h2>
-          <label>YouTube URL (works directly from your PC IP — leave blank for auto-next)</label>
-          <input type="text" id="video_url" placeholder="https://www.youtube.com/watch?v=..." />
+          <label>YouTube URL(s) — paste 1 link OR 20–30 links (1 per line, blank = auto-next)</label>
+          <textarea id="video_url" rows="3" placeholder="https://www.youtube.com/watch?v=...&#10;https://www.youtube.com/watch?v=..."></textarea>
           <label style="margin-top:10px;">OR Pick Local Video File (.mp4 on Desktop / Downloads / inbox)</label>
           <input type="text" id="local_file" list="localVideoList" placeholder="Optional: C:\Users\vedan\Desktop\video.mp4" />
           <datalist id="localVideoList"></datalist>
 
           <div class="row">
             <div>
-              <label>Clip Count</label>
-              <input type="number" id="num_clips" min="1" max="15" value="1" />
+              <label>Total Clips to Make</label>
+              <input type="number" id="num_clips" min="1" max="60" value="3" />
             </div>
             <div>
               <label>Min Sec (30–55)</label>
@@ -147,6 +147,7 @@
           </div>
 
           <div class="toggles">
+            <label class="tgl"><input type="checkbox" id="round_robin" checked /> Round-Robin (1 per video, then wrap)</label>
             <label class="tgl"><input type="checkbox" id="captions" checked /> Editorial Captions</label>
             <label class="tgl"><input type="checkbox" id="hook" checked /> 3s Top Hook Pill</label>
             <label class="tgl"><input type="checkbox" id="drive_upload" checked /> Sync Drive First</label>
@@ -228,7 +229,8 @@
       return {
         video_url: document.getElementById('video_url').value.trim(),
         local_file: document.getElementById('local_file').value.trim(),
-        num_clips: Number(document.getElementById('num_clips').value || 1),
+        round_robin: document.getElementById('round_robin').checked,
+        num_clips: Number(document.getElementById('num_clips').value || 3),
         min_sec: Number(document.getElementById('min_sec').value || 30),
         max_sec: Number(document.getElementById('max_sec').value || 58),
         posts_per_day: Number(document.getElementById('posts_per_day').value || 3),

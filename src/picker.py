@@ -91,8 +91,10 @@ def _enforce_bounds(
     max_sec: float,
     count: int,
     default_cat: str = "24",
+    excluded_ranges: list[tuple[float, float]] | None = None,
 ) -> list[dict]:
     """Guarantee every clip strictly obeys min_sec <= length <= max_sec and never overlaps."""
+    excluded = list(excluded_ranges or [])
     valid = []
     for c in clips:
         try:
@@ -114,6 +116,8 @@ def _enforce_bounds(
             continue
 
         if any(not (end <= v["start"] + 1.0 or start >= v["end"] - 1.0) for v in valid):
+            continue
+        if any(not (end <= ex_s + 2.0 or start >= ex_e - 2.0) for ex_s, ex_e in excluded):
             continue
 
         title = str(c.get("title") or "Wait For The Ending").strip()
@@ -152,6 +156,7 @@ def _pick_with_gemini(
     count: int,
     min_sec: float,
     max_sec: float,
+    excluded_ranges: list[tuple[float, float]] | None = None,
 ) -> tuple[list[dict] | None, str | None]:
     if not get_gemini_keys() or not entries:
         return None, None
@@ -169,11 +174,14 @@ def _pick_with_gemini(
                 top_peaks.append(int(idx))
     peaks_str = ", ".join(f"{p}s" for p in sorted(top_peaks)) or "none"
 
+    excl_txt = ", ".join(f"{s:.0f}s-{e:.0f}s" for s, e in (excluded_ranges or [])) or "none"
+
     prompt = f"""You are a top 0.1% viral YouTube Shorts producer optimizing for swipe-away prevention (first 3 seconds), average percentage viewed (>100% loopability), comments, and shares.
 
 Video title: "{video_meta['title']}"
 Total duration: {video_meta['duration']:.1f}s
 Loudness/reaction peaks (seconds): {peaks_str}
+Already-clipped time ranges (MUST AVOID completely): {excl_txt}
 
 Pick the {count} BEST self-contained, premium viral Shorts moments from the transcript below.
 
@@ -205,7 +213,7 @@ Transcript:
     if not isinstance(data, list):
         return None, None
     data.sort(key=lambda x: float(x.get("hook_score") or 0), reverse=True)
-    bounded = _enforce_bounds(data, video_meta["duration"], min_sec, max_sec, count, default_cat=default_cat)
+    bounded = _enforce_bounds(data, video_meta["duration"], min_sec, max_sec, count, default_cat=default_cat, excluded_ranges=excluded_ranges)
     return (bounded, used_model) if bounded else (None, None)
 
 
@@ -217,6 +225,7 @@ def _pick_with_rules(
     count: int,
     min_sec: float,
     max_sec: float,
+    excluded_ranges: list[tuple[float, float]] | None = None,
 ) -> list[dict]:
     """Zero-key retention scorer using audio energy peaks + hook cues + heatmap."""
     duration = float(video_meta.get("duration") or (entries[-1]["end"] if entries else 120.0))
@@ -319,7 +328,7 @@ def _pick_with_rules(
         if len(candidates) >= count * 4:
             break
 
-    return _enforce_bounds(candidates, duration, min_sec, max_sec, count, default_cat=default_cat)
+    return _enforce_bounds(candidates, duration, min_sec, max_sec, count, default_cat=default_cat, excluded_ranges=excluded_ranges)
 
 
 def _pick_local_with_gemini_audio(
@@ -386,6 +395,7 @@ def select_best_clips(
     count: int | None = None,
     min_sec: float | None = None,
     max_sec: float | None = None,
+    excluded_ranges: list[tuple[float, float]] | None = None,
 ) -> tuple[list[dict], str]:
     clips_cfg = cfg["clips"]
     n_clips = int(count or clips_cfg["default_count"])
@@ -397,7 +407,7 @@ def select_best_clips(
     energy = compute_audio_energy_per_sec(audio_path)
 
     try:
-        res = _pick_with_gemini(video_meta, entries, energy, cfg, n_clips, mn, mx)
+        res = _pick_with_gemini(video_meta, entries, energy, cfg, n_clips, mn, mx, excluded_ranges=excluded_ranges)
         if res and res[0]:
             picked, used_model = res
             return picked, f"gemini:{used_model}"
@@ -408,5 +418,5 @@ def select_best_clips(
     except Exception as exc:
         print(f"[picker] Gemini failed ({exc}); falling back to audio+transcript scorer.")
 
-    picked = _pick_with_rules(video_meta, entries, energy, cfg, n_clips, mn, mx)
+    picked = _pick_with_rules(video_meta, entries, energy, cfg, n_clips, mn, mx, excluded_ranges=excluded_ranges)
     return picked, "rules+audio"

@@ -192,18 +192,23 @@ class Handler(BaseHTTPRequestHandler):
                     return
 
             local_file = str(body.get("local_file") or "").strip()
-            url = str(body.get("video_url") or "").strip()
+            raw_urls = [ln.strip() for ln in str(body.get("video_url") or "").splitlines() if ln.strip()]
+            round_robin = bool(body.get("round_robin", True))
             cmd = [sys.executable, "-u", "-m", "src.pipeline"]
             if local_file:
-                cmd += ["--mode", "local", "--local-file", local_file]
-            elif url:
-                cmd += ["--mode", "url", "--url", url]
+                cmd += ["--mode", "local", "--local-file", local_file, "--count", str(int(body.get("num_clips") or 1))]
+            elif len(raw_urls) > 1 or (len(raw_urls) == 1 and round_robin and int(body.get("num_clips") or 1) > 1):
+                batch_file = ROOT / "work" / "batch_urls.txt"
+                batch_file.parent.mkdir(parents=True, exist_ok=True)
+                batch_file.write_text("\n".join(raw_urls) + "\n", encoding="utf-8")
+                cmd += ["--mode", "batch", "--urls-file", str(batch_file), "--total-clips", str(int(body.get("num_clips") or len(raw_urls)))]
+            elif len(raw_urls) == 1:
+                cmd += ["--mode", "url", "--url", raw_urls[0], "--count", str(int(body.get("num_clips") or 1))]
             else:
-                cmd += ["--mode", "auto"]
+                cmd += ["--mode", "auto", "--count", str(int(body.get("num_clips") or 1))]
             if body.get("drive_ready"):
                 cmd.append("--drive-ready")
             cmd += [
-                "--count", str(int(body.get("num_clips") or 1)),
                 "--min-sec", str(float(body.get("min_sec") or 30)),
                 "--max-sec", str(float(body.get("max_sec") or 58)),
                 "--drive", "true" if body.get("drive_upload", True) else "false",
