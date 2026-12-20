@@ -216,6 +216,15 @@
 
       <div>
         <div class="card">
+          <h2>Google Drive Live Links</h2>
+          <div id="driveFolders" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
+          <label>Uploaded Videos in Drive (<code>03_Source_Cache</code>) — <span id="driveFileCount">0</span></label>
+          <div id="driveFileList" style="max-height:170px;overflow-y:auto;border:1px solid #26314a;border-radius:10px;padding:8px;background:#0b101d;font-size:13px;">
+            <div class="sub">Loading Drive files...</div>
+          </div>
+        </div>
+
+        <div class="card">
           <h2>Next Auto-Schedule Slots (IST)</h2>
           <div class="slot-list" id="slotList"></div>
         </div>
@@ -314,6 +323,7 @@
         dl.innerHTML = data.local_videos.map(p => `<option value="${p}"></option>`).join('');
       }
       renderInbox(data.inbox_files || []);
+      renderDriveInfo(data.drive_info || {});
       document.getElementById('slotList').innerHTML = (data.next_slots || []).map((s, i) =>
         `<div class="slot"><span>Slot #${i + 1}</span><b>${s}</b></div>`
       ).join('');
@@ -380,6 +390,27 @@
       const data = await res.json();
       m.textContent = data.ok ? 'Stopped running job.' : (data.error || 'Error');
       refresh();
+    }
+
+    let _driveSig = '';
+    function renderDriveInfo(info) {
+      const folders = info.folders || [];
+      const files = info.source_files || [];
+      const sig = folders.map(f => f.id).join(',') + '|' + files.map(f => `${f.id}:${f.name}`).join(',');
+      if (sig === _driveSig) return;
+      _driveSig = sig;
+      document.getElementById('driveFolders').innerHTML = folders.map(f =>
+        `<a href="${f.url}" target="_blank" style="padding:5px 10px;border-radius:8px;background:#162036;border:1px solid #26314a;color:#93c5fd;text-decoration:none;font-size:12px;">📁 ${f.name} ↗</a>`
+      ).join('');
+      document.getElementById('driveFileCount').textContent = files.length;
+      const box = document.getElementById('driveFileList');
+      box.innerHTML = files.length
+        ? files.map((f, i) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 2px;border-bottom:1px solid #1b2438;gap:8px;">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i + 1}. ${f.name}</span>
+              <span class="sub" style="white-space:nowrap;">${f.size_mb} MB · <a href="${f.url}" target="_blank" style="color:#6ee7b7;">Open ↗</a></span>
+            </div>`).join('')
+        : '<div class="sub">No videos in Drive/03_Source_Cache yet.</div>';
     }
 
     let _inboxSignature = '';

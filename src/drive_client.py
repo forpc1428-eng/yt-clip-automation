@@ -56,7 +56,7 @@ class DriveClient:
         session_file: Path,
         mime_type: str = "video/mp4",
         drive_name: str | None = None,
-        chunk_size: int = 32 * 1024 * 1024,
+        chunk_size: int = 8 * 1024 * 1024,
     ) -> dict:
         """Fast 32MB-chunk resumable upload that persists its session URI to survive restarts."""
         target_name = drive_name or local_path.name
@@ -128,6 +128,7 @@ class DriveClient:
                 "uploaded_bytes": 0,
             }
             _save_sessions(sessions)
+            print(f"[upload-progress] pct=0.5 speed=starting eta=calculating... label={target_name} (0/{total_mb:.0f} MB)", flush=True)
 
         t_start = time.time()
         bytes_this_run = 0

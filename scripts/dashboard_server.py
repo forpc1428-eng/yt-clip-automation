@@ -93,6 +93,10 @@ def _append_log(line: str) -> None:
                 "eta": ul_m.group(3),
                 "label": ul_m.group(4).strip(),
             }
+            if float(ul_m.group(1)) >= 100.0:
+                _invalidate_drive_cache()
+        elif "[upload] synced " in clean.lower():
+            _invalidate_drive_cache()
         elif clip_m:
             _job_state["dl_progress"] = {
                 "pct": float(clip_m.group(2)),
@@ -176,29 +180,64 @@ def _next_slots_preview(cfg: dict, state: dict, n: int = 9) -> list[str]:
 
 
 _drive_cache_lock = threading.Lock()
-_drive_cache = {"ts": 0.0, "names": set()}
+_drive_cache = {"ts": 0.0, "names": set(), "folders": [], "source_files": []}
 
 
-def _get_drive_cached_names() -> set[str]:
+def _invalidate_drive_cache() -> None:
+    with _drive_cache_lock:
+        _drive_cache["ts"] = 0.0
+
+
+def _get_drive_cached_info() -> dict:
     if not os.getenv("DRIVE_FOLDER_ID", "").strip():
-        return set()
+        return {"names": set(), "folders": [], "source_files": []}
     now = time.time()
     with _drive_cache_lock:
-        if now - _drive_cache["ts"] < 15.0:
-            return set(_drive_cache["names"])
+        if now - _drive_cache["ts"] < 15.0 and _drive_cache["folders"]:
+            return {
+                "names": set(_drive_cache["names"]),
+                "folders": list(_drive_cache["folders"]),
+                "source_files": list(_drive_cache["source_files"]),
+            }
     try:
         from src.drive_client import DriveClient
         cfg = load_config()
         drv = DriveClient()
-        sid = drv.ensure_subfolder(cfg["drive"].get("sources_subfolder", "03_Source_Cache"))
-        names = {f["name"] for f in drv.list_files(sid)}
+        root_id = drv.root_folder_id
+        dcfg = cfg.get("drive", {})
+        folder_specs = [
+            ("Root", root_id),
+            (dcfg.get("sources_subfolder", "03_Source_Cache"), drv.ensure_subfolder(dcfg.get("sources_subfolder", "03_Source_Cache"))),
+            (dcfg.get("ready_subfolder", "01_Ready_To_Post"), drv.ensure_subfolder(dcfg.get("ready_subfolder", "01_Ready_To_Post"))),
+            (dcfg.get("posted_subfolder", "02_Published_Shorts"), drv.ensure_subfolder(dcfg.get("posted_subfolder", "02_Published_Shorts"))),
+            (dcfg.get("batches_subfolder", "05_Batches"), drv.ensure_subfolder(dcfg.get("batches_subfolder", "05_Batches"))),
+        ]
+        folders = [{"name": n, "id": fid, "url": drv.get_folder_link(fid)} for n, fid in folder_specs]
+        sid = folder_specs[1][1]
+        raw_files = drv.list_files(sid)
+        names = {f["name"] for f in raw_files}
+        source_files = [
+            {
+                "id": f["id"],
+                "name": f["name"],
+                "size_mb": round(int(f.get("size") or 0) / (1024 * 1024), 1),
+                "url": f"https://drive.google.com/file/d/{f['id']}/view",
+            }
+            for f in raw_files if f["name"].endswith(".mp4")
+        ]
         with _drive_cache_lock:
             _drive_cache["ts"] = now
             _drive_cache["names"] = names
-        return names
+            _drive_cache["folders"] = folders
+            _drive_cache["source_files"] = source_files
+        return {"names": names, "folders": folders, "source_files": source_files}
     except Exception:
         with _drive_cache_lock:
-            return set(_drive_cache["names"])
+            return {
+                "names": set(_drive_cache["names"]),
+                "folders": list(_drive_cache["folders"]),
+                "source_files": list(_drive_cache["source_files"]),
+            }
 
 
 def _status_payload() -> dict:
@@ -229,7 +268,8 @@ def _status_payload() -> dict:
         except Exception:
             pass
     partial_uls = len(partial_map)
-    drive_names = _get_drive_cached_names()
+    drive_info = _get_drive_cached_info()
+    drive_names = drive_info["names"]
     active_ul_label = str((job.get("ul_progress") or {}).get("label") or "")
 
     inbox_dir = ROOT / "inbox"
@@ -273,6 +313,7 @@ def _status_payload() -> dict:
         "next_slots": _next_slots_preview(cfg, state, 9),
         "local_videos": local_videos[:40],
         "inbox_files": inbox_files,
+        "drive_info": {"folders": drive_info["folders"], "source_files": drive_info["source_files"]},
         "resume_pending": {"remaining": rem_urls, "partial_uploads": partial_uls},
         "job": job,
     }
