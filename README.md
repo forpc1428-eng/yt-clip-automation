@@ -91,6 +91,7 @@ Create a **private** repository on GitHub, push this folder, then go to **Settin
 
 ## Important Realities
 - **Datacenter IP blocks:** GitHub Actions and Colab run on cloud IPs, so YouTube sometimes asks `yt-dlp` to confirm you're not a bot. Use a **burner** `cookies.txt` (`YT_COOKIES_B64`) or `PROXY_URL` when running in the cloud — never use your main channel's cookies.
+- **Cloud without YouTube calls:** If cookies/proxy still get blocked, run `python -m src.pipeline --mode cache-drive --urls-file urls.txt` locally (or in Colab) to park the source in `Drive/03_Source_Cache/`, then dispatch the workflow with `mode=cloud-batch` and `video_url=<YouTube ID/URL>` so the runner clips only from Drive.
 - **No guaranteed virality:** This optimizes hook pacing, dynamic `30s–58s` retention lengths, promo filtering, square framing, `-14 LUFS` audio, SEO metadata, and peak posting slots — actual reach depends on YouTube's audience response and cannot be guaranteed.
 - **Permanent YouTube cleanup:** Run `python scripts/delete_youtube_videos.py --scope all` to preview, then add `--yes` to delete. A timestamped metadata backup is written to `state/` first.
 - **YouTube Monetization (Reused Content):** Pure un-commentated clips of MrBeast videos can still be rejected from AdSense under YouTube's Reused Content policy even if fan clips are tolerated.
