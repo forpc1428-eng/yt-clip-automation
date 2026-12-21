@@ -30,7 +30,7 @@ Watched Channel RSS (MrBeast)  OR  Any YouTube URL (Actions form / Colab)
 - **30s–58s Retention Window:** Sweet spot `34s–52s`, strictly `>= 30s` and `< 59s`, zero overlapping clips, zero sponsor/promo plugs.
 - **Editorial Gold Captions + 3s Hook Pill:** Minimalist translucent slate pill + warm gold (`#FFD166`) word-level highlight (not garish rainbow spam) + upper-center first-3-second hook overlay.
 - **Strict Drive-First Order:** Every clip syncs to Google Drive (and returns a confirmed file ID) *before* YouTube scheduling begins.
-- **Smart AI Metadata + Dynamic Category:** Gemini picks punchy titles, comment-sparking descriptions, contextual hashtags, and optimal YouTube Category ID (`24` Entertainment, `20` Gaming, `17` Sports, `28` Sci&Tech, etc.).
+- **SEO-Aware AI Metadata + Dynamic Category:** Gemini follows current Shorts guidance: clear 40–60 char searchable titles, 1–2 sentence keyword-natural descriptions with a genuine comment question, 3–5 specific hashtags at the end of the description, and the best YouTube Category ID (`24` Entertainment, `20` Gaming, `17` Sports, `28` Sci&Tech, etc.). Hashtags are a secondary signal; no fake view-count promises.
 - **Built-in Control Panel:** Double-click `Start_Control_Panel.bat` to open `http://127.0.0.1:8787` — test/make custom 1-off clips, preview upcoming IST schedule slots, edit defaults, check secret status, or dispatch straight to GitHub Actions!
 
 ## Project Layout
@@ -44,7 +44,8 @@ Watched Channel RSS (MrBeast)  OR  Any YouTube URL (Actions form / Colab)
 - `src/drive_client.py` — Google Drive folder sync (`ready/` → `posted/` queue support)
 - `src/youtube_client.py` — resumable YouTube Shorts uploader + collision-free 3/day scheduler
 - `src/notify.py` — optional Telegram completion alerts
-- `scripts/setup_auth.py` — one-time Google OAuth setup (`token.json` + `token.b64`)
+- `scripts/setup_auth.py` — one-time Google OAuth setup (`token.json` + `token.b64`); includes YouTube manage scope for cleanup
+- `scripts/delete_youtube_videos.py` — dry-run-by-default YouTube cleanup helper (backs up metadata before deleting)
 - `scripts/encode_secret.py` — base64 helper for GitHub Secrets (e.g. `cookies.txt`)
 - `.github/workflows/auto_clip_and_schedule.yml` — 24/7 cron watcher (every 30 min) + manual form (works from mobile!)
 - `.github/workflows/drive_queue_publisher.yml` — 24/7 Drive `ready/` → YouTube 3/day publisher
@@ -62,7 +63,7 @@ Watched Channel RSS (MrBeast)  OR  Any YouTube URL (Actions form / Colab)
    pip install -r requirements.txt
    python scripts/setup_auth.py
    ```
-   This creates `token.json` and `token.b64` (gitignored).
+   This creates `token.json` and `token.b64` (gitignored). Re-run this once and update `GOOGLE_TOKEN_B64` if you need to delete/schedule videos: the full `youtube` manage scope is required.
 
 ### 2. Google Drive Folder
 Create a folder in Google Drive (e.g. `MrBeast Shorts`). Copy its **Folder ID** from the URL:
@@ -90,5 +91,6 @@ Create a **private** repository on GitHub, push this folder, then go to **Settin
 
 ## Important Realities
 - **Datacenter IP blocks:** GitHub Actions and Colab run on cloud IPs, so YouTube sometimes asks `yt-dlp` to confirm you're not a bot. Use a **burner** `cookies.txt` (`YT_COOKIES_B64`) or `PROXY_URL` when running in the cloud — never use your main channel's cookies.
-- **No guaranteed virality:** This optimizes hook pacing, dynamic `30s–58s` retention lengths, promo filtering, square framing, `-14 LUFS` audio, and peak posting slots — actual reach depends on YouTube's audience response.
+- **No guaranteed virality:** This optimizes hook pacing, dynamic `30s–58s` retention lengths, promo filtering, square framing, `-14 LUFS` audio, SEO metadata, and peak posting slots — actual reach depends on YouTube's audience response and cannot be guaranteed.
+- **Permanent YouTube cleanup:** Run `python scripts/delete_youtube_videos.py --scope all` to preview, then add `--yes` to delete. A timestamped metadata backup is written to `state/` first.
 - **YouTube Monetization (Reused Content):** Pure un-commentated clips of MrBeast videos can still be rejected from AdSense under YouTube's Reused Content policy even if fan clips are tolerated.

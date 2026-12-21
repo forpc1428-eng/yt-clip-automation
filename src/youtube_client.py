@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -50,30 +51,51 @@ def compute_next_schedule_slot(
     return candidate_floor + timedelta(hours=4)
 
 
-def _format_title(raw_title: str, max_len: int = 70) -> str:
+def _format_title(raw_title: str, max_len: int = 60) -> str:
+    """Keep titles front-loaded, searchable and readable on phones.
+
+    Per 2026 YouTube Shorts guidance: a clear 40–60 character title beats vague
+    curiosity bait, and the description (not the title) is the right place for
+    a small set of relevant hashtags.
+    """
     import re
     t = re.sub(r"[\r\n\t<>]+", " ", str(raw_title or ""))
+    # Hashtags belong in the description, not the title. Remove existing ones too.
+    t = re.sub(r"#\w+", " ", t)
     t = re.sub(r"[^\x20-\x7E\u00A0-\uFFFF]+", "", t)
-    t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"\s+", " ", t).strip(" .,|-")
     if len(t) < 3:
         t = "Wait For The Ending"
-    if "#shorts" not in t.lower() and len(t) + 8 <= max_len:
-        t = f"{t} #Shorts"
     return t[:max_len].strip()
 
 
-def _format_description(desc: str, tags: list[str], extra_hashtags: list[str], source_url: str = "") -> str:
+def _format_description(
+    desc: str,
+    tags: list[str],
+    extra_hashtags: list[str],
+    hashtags: list[str] | None = None,
+    source_url: str = "",
+    hashtag_count: int = 4,
+) -> str:
+    """One/two-line SEO description + a small, relevant hashtag line at the end."""
     parts = []
     if desc:
         parts.append(desc.strip())
     if source_url:
         parts.append(f"Full video: {source_url}")
-    hash_set = []
-    for h in extra_hashtags + [f"#{t}" for t in tags[:6]]:
-        clean = h if h.startswith("#") else f"#{h}"
+
+    hash_set: list[str] = []
+    candidates = list(hashtags or []) + list(extra_hashtags or []) + [f"#{t}" for t in (tags or [])[:6]]
+    for h in candidates:
+        clean = str(h).strip()
+        clean = clean if clean.startswith("#") else f"#{clean}"
+        clean = re.sub(r"[^#A-Za-z0-9]", "", clean)
+        if len(clean) < 2:
+            continue
         if clean.lower() not in {x.lower() for x in hash_set}:
             hash_set.append(clean)
-    parts.append(" ".join(hash_set))
+    if hash_set:
+        parts.append(" ".join(hash_set[:max(1, min(5, hashtag_count))]))
     return "\n\n".join(parts)
 
 
@@ -92,6 +114,7 @@ class YouTubeClient:
         cfg: dict,
         source_url: str = "",
         category_id: str | None = None,
+        hashtags: list[str] | None = None,
     ) -> dict:
         yt_cfg = cfg["youtube"]
         final_title = _format_title(title, int(yt_cfg.get("max_title_length", 70)))
@@ -99,7 +122,9 @@ class YouTubeClient:
             description,
             tags,
             list(yt_cfg.get("extra_hashtags", ["#Shorts"])),
+            hashtags=hashtags,
             source_url=source_url,
+            hashtag_count=int(yt_cfg.get("hashtag_count", 4)),
         )
         publish_iso = publish_at_utc.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         chosen_cat = str(category_id or yt_cfg.get("category_id", "24"))

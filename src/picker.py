@@ -76,6 +76,34 @@ def _guess_category(video_title: str, default_cat: str = "24") -> str:
     return default_cat
 
 
+_NICHE_HASHTAGS = {
+    "20": "Gaming",
+    "17": "Sports",
+    "22": "PeopleAndBlogs",
+    "23": "Comedy",
+    "24": "Entertainment",
+    "28": "ScienceAndTech",
+}
+
+
+def _topic_hashtags(title: str, category_id: str) -> list[str]:
+    """Build a few specific hashtags from the clip topic when Gemini is unavailable."""
+    words = [w for w in re.findall(r"[A-Za-z0-9]+", str(title)) if len(w) >= 4]
+    seen: set[str] = {"shorts"}
+    out = ["#Shorts"]
+    for w in words:
+        if w.lower() in seen:
+            continue
+        seen.add(w.lower())
+        out.append(f"#{w}")
+        if len(out) >= 4:
+            break
+    niche = _NICHE_HASHTAGS.get(str(category_id), "Entertainment")
+    if niche.lower() not in seen:
+        out.append(f"#{niche}")
+    return out[:5]
+
+
 def _clean_hook(text: str, fallback: str) -> str:
     s = re.sub(r"[^A-Za-z0-9$!?&' -]+", "", str(text or "")).strip()
     words = s.split()[:6]
@@ -123,12 +151,28 @@ def _enforce_bounds(
         title = str(c.get("title") or "Wait For The Ending").strip()
         hook = _clean_hook(c.get("hook_text"), "WAIT FOR THE END")
         desc = str(c.get("description") or "").strip()
-        tags = c.get("tags") or ["Shorts", "MrBeast", "Viral", "Trending"]
+        tags = c.get("tags") or ["Shorts", "Entertainment", "Trending"]
         if not isinstance(tags, list):
             tags = [str(tags)]
+        tags = [re.sub(r"[^A-Za-z0-9]", "", str(t)) for t in tags if str(t).strip()][:12]
         cat = str(c.get("category_id") or default_cat).strip()
         if cat not in VALID_CATEGORIES:
             cat = default_cat
+
+        # 3-5 specific hashtags. #Shorts is the only guaranteed one; the rest
+        # come from the clip topic instead of hard-coded channel spam.
+        raw_hashtags = c.get("hashtags") or tags[:4]
+        if not isinstance(raw_hashtags, list):
+            raw_hashtags = [str(raw_hashtags)]
+        hashtags: list[str] = []
+        for h in ["Shorts"] + [str(x) for x in raw_hashtags]:
+            clean = re.sub(r"[^A-Za-z0-9]", "", h)
+            if not clean or len(clean) > 30:
+                continue
+            tag = f"#{clean}"
+            if tag.lower() not in {x.lower() for x in hashtags}:
+                hashtags.append(tag)
+        hashtags = hashtags[:5]
 
         valid.append({
             "start": round(start, 2),
@@ -139,7 +183,8 @@ def _enforce_bounds(
             "title": title,
             "slug": slugify(title, 36),
             "description": desc,
-            "tags": [re.sub(r"[^A-Za-z0-9]", "", str(t)) for t in tags if str(t).strip()][:12],
+            "tags": tags,
+            "hashtags": hashtags,
             "category_id": cat,
             "reason": str(c.get("reason") or ""),
         })
@@ -191,15 +236,16 @@ Strict rules:
 3. End right on the payoff/reaction/twist so viewers rewatch or comment.
 4. NEVER pick sponsor reads, ads, Beast Games promos, Prime Video plugs, merch, or "click the link / subscribe" segments.
 5. Clips must NOT overlap and should come from distinct highlights across the video.
-6. Provide:
-   - `hook_text`: ultra-punchy 3-5 word scroll-stopper shown cleanly at top for the first 2.9s (e.g. "HE ALMOST LOST $250K" or "REAL MARIO KART SHELL")
-   - `title`: high-CTR curiosity-gap title (max 58 chars, truthful, NO #Shorts spam inside title)
-   - `description`: 1 crisp hook sentence + 1 short question that sparks comments (e.g. "Would you have risked that?")
-   - `tags`: 6-10 smart contextual keywords (no # symbols; mix broad reach + niche topic)
+6. Apply 2026 Shorts SEO rules (title/description matter for search; hashtags are secondary):
+   - `hook_text`: ultra-punchy 3-5 word scroll-stopper shown cleanly at top for first 2.9s.
+   - `title`: 40-60 characters, lead with the searchable subject/topic in the first 3-4 words, then a truthful payoff. No vague "wait for it", no #Shorts in the title.
+   - `description`: 1-2 natural sentences using the main keyword/topic a viewer would search, then 1 short genuine question that sparks comments. Do NOT stuff keywords.
+   - `hashtags`: 3-5 specific tags that describe THIS clip (e.g. "Shorts", topic, niche). No # symbols in the JSON values. Avoid generic #viral/#fyp unless truly relevant. YouTube shows up to 3 from the description.
+   - `tags`: 6-10 contextual keywords (no # symbols); tags are a minor signal, so prioritize the title and description.
    - `category_id`: best YouTube category ID from ["24" Entertainment, "20" Gaming, "17" Sports, "22" People & Blogs, "23" Comedy, "28" Science & Tech]
 
 Respond with ONLY a JSON array of objects with keys:
-start, end, hook_score (1-10), hook_text, title, description, tags, category_id, reason.
+start, end, hook_score (1-10), hook_text, title, description, hashtags, tags, category_id, reason.
 
 Transcript:
 {_format_transcript(entries)}
@@ -259,14 +305,19 @@ def _pick_with_rules(
 
     win = max(int(min_sec), min(int(max_sec), int(round(target_len))))
     if n <= win:
+        base_title = re.sub(r"\s+", " ", str(video_meta.get("title") or "Viral moment")).strip()[:58]
         return _enforce_bounds([{
             "start": 0.0,
             "end": min(max_sec, duration),
             "hook_score": 7.0,
             "hook_text": "WAIT FOR THE END",
-            "title": video_meta["title"][:58],
-            "description": f"Wild moment from {video_meta['title']}. What would you do?",
-            "tags": ["Shorts", "MrBeast", "Viral", "Trending"],
+            "title": base_title,
+            "description": (
+                f"{base_title} — the full moment in one Short. "
+                "Would you have made the same choice?"
+            ),
+            "tags": ["Shorts", "Challenge", "Entertainment", "Viral", "Trending"],
+            "hashtags": _topic_hashtags(base_title, default_cat),
             "category_id": default_cat,
             "reason": "full short video",
         }], duration, min_sec, max_sec, count, default_cat=default_cat)
@@ -320,8 +371,12 @@ def _pick_with_rules(
             "hook_score": round(float(min(9.9, max(5.0, 6.0 + win_scores[s_idx] * 0.7))), 1),
             "hook_text": hook_line,
             "title": title,
-            "description": f"Crazy moment from {video_meta['title']}! Would you survive this?",
-            "tags": ["Shorts", "MrBeast", "Viral", "Trending", "Challenge", "Entertainment"],
+            "description": (
+                f"{title}: the key moment from {video_meta['title']}, "
+                "with the payoff in this Short. Would you have done the same?"
+            ),
+            "tags": ["Shorts", "Challenge", "Entertainment", "Viral", "Trending", "Highlights"],
+            "hashtags": _topic_hashtags(title, default_cat),
             "category_id": default_cat,
             "reason": "peak audio + strong 3s hook score",
         })
@@ -361,7 +416,10 @@ Rules:
 1. Length strictly {min_sec}s–{max_sec}s (ideal {ideal_min}s–{ideal_max}s).
 2. First 3s must hook immediately; end on payoff/reaction.
 3. Skip sponsors/ads/outros; no overlapping clips.
-4. Return ONLY a JSON array of objects with: start, end, hook_score (1-10), hook_text (3-5 words), title (<=58 chars), description (1 sentence + question), tags (6-10 keywords), category_id, reason."""
+4. Title: 40-60 chars, searchable subject first, truthful payoff, no #Shorts in title.
+ 5. Description: 1-2 natural sentences with the main keyword/topic + 1 comment-sparking question.
+ 6. hashtags: 3-5 specific relevant tags (no # symbols in JSON values); tags: 6-10 contextual keywords.
+ 7. Return ONLY a JSON array of objects with: start, end, hook_score (1-10), hook_text (3-5 words), title, description, hashtags, tags, category_id, reason."""
 
     for m in models[:4]:
         for k in keys:

@@ -218,6 +218,7 @@ def _process_video(
             "title": clip["title"],
             "description": clip["description"],
             "tags": clip["tags"],
+            "hashtags": clip.get("hashtags") or [],
             "category_id": clip.get("category_id") if auto_cat else str(cfg["youtube"].get("category_id", "24")),
             "hook_text": clip.get("hook_text", ""),
             "hook_score": clip.get("hook_score"),
@@ -248,6 +249,7 @@ def _process_video(
                     cfg=cfg,
                     source_url=video_url,
                     category_id=sidecar["category_id"],
+                    hashtags=clip.get("hashtags") or [],
                 )
                 state["last_scheduled_utc"] = slot_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
                 uploaded_keys[clip_key] = yt_res["url"]
@@ -396,13 +398,15 @@ def publish_from_drive_ready(cfg: dict, state: dict, limit: int | None, work_dir
 
         title = meta.get("title") or stem.replace("_", " ").title()
         desc = meta.get("description") or "Watch till the end! What do you think?"
-        tags = meta.get("tags") or ["Shorts", "MrBeast", "Trending"]
+        tags = meta.get("tags") or ["Shorts", "Entertainment", "Trending"]
+        hashtags = meta.get("hashtags") or ["Shorts", "Entertainment"]
         src_url = meta.get("source_url") or ""
         cat_id = meta.get("category_id") or str(cfg["youtube"].get("category_id", "24"))
 
         slot_utc = compute_next_schedule_slot(state, cfg, posts_per_day_override=max_uploads)
         yt_res = yt.upload_scheduled_short(
-            local_vid, title, desc, tags, slot_utc, cfg, source_url=src_url, category_id=cat_id
+            local_vid, title, desc, tags, slot_utc, cfg,
+            source_url=src_url, category_id=cat_id, hashtags=hashtags,
         )
         state["last_scheduled_utc"] = slot_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
         state.setdefault("scheduled_items", []).append({
@@ -582,6 +586,7 @@ def _process_local_video(
     for cl in rendered_clips:
         sidecar = {
             "title": cl["title"], "description": cl["description"], "tags": cl["tags"],
+            "hashtags": cl.get("hashtags") or [],
             "category_id": cl.get("category_id", "24"), "hook_text": cl.get("hook_text", ""),
             "duration": cl["duration"], "picker": picker_used, "drive": cl.get("drive"),
         }
@@ -591,6 +596,7 @@ def _process_local_video(
                 yt_res = yt_client.upload_scheduled_short(
                     Path(cl["file"]), cl["title"], cl["description"], cl["tags"],
                     slot_utc, cfg, category_id=sidecar["category_id"],
+                    hashtags=cl.get("hashtags") or [],
                 )
                 state["last_scheduled_utc"] = slot_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
                 state.setdefault("scheduled_items", []).append({
