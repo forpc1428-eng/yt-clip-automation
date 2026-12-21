@@ -15,7 +15,7 @@
     "ideal_min_seconds": 34,
     "ideal_max_seconds": 52,
     "target_width": 1440,
-    "target_height": 2560,
+    "target_height": 1440,
     "crf": 16,
     "preset": "fast",
     "audio_lufs": -14,

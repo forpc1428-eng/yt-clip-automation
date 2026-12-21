@@ -1,6 +1,6 @@
 """Generate premium minimalist editorial ASS captions + first-3-second hook overlay.
 
-Designed for 2K vertical Shorts (1440x2560):
+Designed for high-res square/vertical Shorts (base width 1440):
 - Clean bold sans-serif typography (no garish cartoon black outlines or rainbow spam)
 - Subtle translucent dark slate pill backing for crystal legibility on any bright/dark scene
 - Warm gold (#FFD166) active-word highlight (calm, high-end editorial look)
@@ -44,7 +44,7 @@ def build_premium_ass(
     cfg: dict,
     hook_text: str = "",
     play_res_x: int = 1440,
-    play_res_y: int = 2560,
+    play_res_y: int = 1440,
     captions_enabled: bool = True,
     hook_enabled: bool = True,
 ) -> Path | None:
@@ -58,8 +58,8 @@ def build_premium_ass(
     wpl = max(2, min(6, int(cap_cfg.get("words_per_line", 4))))
     hook_dur = min(3.2, max(1.5, float(cap_cfg.get("hook_duration_seconds", 2.9))))
 
-    # Scale font sizes proportionally to output resolution (tuned for 1440x2560)
-    scale = play_res_y / 2560.0
+    # Scale font sizes by output width (design base: 1440px). Works for 1:1 and 9:16 alike.
+    scale = play_res_x / 1440.0
     cap_font = int(round(78 * scale))
     hook_font = int(round(68 * scale))
     cap_margin_v = int(round(520 * scale))  # Safely above YouTube Shorts UI & buttons

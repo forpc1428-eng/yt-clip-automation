@@ -15,7 +15,7 @@ on:
         required: false
         default: ""
       num_clips:
-        description: "How many 2K Shorts to create"
+        description: "How many square Shorts to create"
         required: false
         default: "3"
       min_sec:
@@ -87,7 +87,7 @@ jobs:
           pip install -r requirements.txt
           pip install --upgrade yt-dlp
 
-      - name: Run smart 2K clipper pipeline
+      - name: Run smart 1:1 square clipper pipeline
         env:
           DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
           GOOGLE_TOKEN_B64: ${{ secrets.GOOGLE_TOKEN_B64 }}
@@ -97,10 +97,10 @@ jobs:
           PROXY_URL: ${{ secrets.PROXY_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          DRIVE_UPLOAD_ENABLED: ${{ inputs.drive_upload || 'true' }}
-          YT_SCHEDULE_ENABLED: ${{ inputs.yt_schedule || 'true' }}
-          CAPTIONS_ENABLED: ${{ inputs.captions || 'true' }}
-          HOOK_OVERLAY_ENABLED: ${{ inputs.hook_overlay || 'true' }}
+          DRIVE_UPLOAD_ENABLED: ${{ github.event_name == 'schedule' && 'true' || inputs.drive_upload }}
+          YT_SCHEDULE_ENABLED: ${{ github.event_name == 'schedule' && 'true' || inputs.yt_schedule }}
+          CAPTIONS_ENABLED: ${{ github.event_name == 'schedule' && 'true' || inputs.captions }}
+          HOOK_OVERLAY_ENABLED: ${{ github.event_name == 'schedule' && 'true' || inputs.hook_overlay }}
           POSTS_PER_DAY: ${{ inputs.posts_per_day || '3' }}
           INPUT_MODE: ${{ inputs.mode || 'auto' }}
           INPUT_VIDEO_URL: ${{ inputs.video_url }}

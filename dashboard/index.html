@@ -104,8 +104,8 @@
   <div class="wrap">
     <header>
       <div>
-        <h1>YT Shorts <span>2K Studio</span> · Control Panel</h1>
-        <div class="sub">30–58s Smart 9:16 (1440×2560) · Editorial Gold Captions · Drive-First → 3/day Auto-Schedule</div>
+        <h1>YT Shorts <span>1:1 Studio</span> · Control Panel</h1>
+        <div class="sub">30–58s Smart 1:1 square (1440×1440) · Editorial Gold Captions · Drive-First → 3/day Auto-Schedule</div>
       </div>
       <div class="badges" id="badges"></div>
     </header>
@@ -121,7 +121,7 @@
             <button class="btn-blue" onclick="downloadVideos()">⬇️ One-Click Download &amp; Upload</button>
             <button id="resumeBtn" class="btn-gold" style="display:none;" onclick="resumeDownload()">⏯️ Continue Leftover (<span id="resumeCount">0</span>)</button>
             <select id="max_height" style="padding:8px 10px;border-radius:10px;border:1px solid #26314a;background:#0b101d;color:#eef2ff;">
-              <option value="1440" selected>1440p Fast 2K (3× faster upload)</option>
+              <option value="1440" selected>1440p source → 1440×1440 output</option>
               <option value="2160">2160p 4K Max</option>
             </select>
           </div>
@@ -334,7 +334,7 @@
             <div class="hist-item">
               <div>
                 <div>${h.title}</div>
-                <div class="sub">${h.clips} clip(s) · ${h.resolution || '2K'}</div>
+                <div class="sub">${h.clips} clip(s) · ${h.resolution || '1:1 1440×1440'}</div>
               </div>
               <div>${h.drive_folder ? `<a href="${h.drive_folder}" target="_blank">Drive</a>` : ''}</div>
             </div>`).join('')

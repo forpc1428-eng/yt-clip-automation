@@ -1,6 +1,6 @@
 # yt-clip-automation
 
-Fully automated **smart 9:16 YouTube Shorts** pipeline (zero extra text/clutter) built from scratch for **GitHub Actions (24/7)** + **Google Colab** + **Google Drive** + **YouTube 3/day auto-scheduling**.
+Fully automated **smart 1:1 square YouTube Shorts** pipeline (1440×1440, zero extra text/clutter) built from scratch for **GitHub Actions (24/7)** + **Google Colab** + **Google Drive** + **YouTube 3/day auto-scheduling**.
 
 ## Architecture
 
@@ -8,15 +8,15 @@ Fully automated **smart 9:16 YouTube Shorts** pipeline (zero extra text/clutter)
 Watched Channel RSS (MrBeast)  OR  Any YouTube URL (Actions form / Colab)
                 │
                 ▼
-[src/downloader.py]   yt-dlp metadata + English json3 subs + full English audio + padded 1080p sections
+[src/downloader.py]   yt-dlp metadata + English json3 subs + full English audio + padded high-res sections
                 │
                 ▼
-[src/picker.py]       Gemini Flash viral hook & payoff selector (8s–58s, ideal 18s–50s, skips promos)
+[src/picker.py]       Gemini Flash viral hook & payoff selector (30s–58s, ideal 34s–52s, skips promos)
                       └─ Automatic fallback (no key needed): audio loudness peaks + reaction cues + heatmap
                 │
                 ▼
 [src/clipper.py]      Scene-cut snapping + OpenCV face tracking + steady saliency fallback
-                      → Clean 1080×1920 H.264 High (CRF 18, bt709) + -14 LUFS normalized stereo audio
+                      → Clean 1440×1440 H.264 High (CRF 16, bt709) + -14 LUFS normalized stereo audio
                 │
                 ├──► [src/drive_client.py]    Saves clips + metadata.json to your Google Drive folder
                 │                             (or Drive/ready/ queue for GitHub 3/day scheduler!)
@@ -26,7 +26,7 @@ Watched Channel RSS (MrBeast)  OR  Any YouTube URL (Actions form / Colab)
 ```
 
 ## Upgrade Highlights
-- **Strict 2K Vertical Output:** `1440×2560`, H.264 High (`CRF 17`, `bt709`), subtle cinema contrast/sharpen polish, AAC `256k` / `48kHz`, `-14 LUFS` normalized audio.
+- **Strict Square Output:** `1440×1440` (1:1), H.264 High (`CRF 16`, `bt709`), subtle cinema contrast/sharpen polish, AAC `256k` / `48kHz`, `-14 LUFS` normalized audio.
 - **30s–58s Retention Window:** Sweet spot `34s–52s`, strictly `>= 30s` and `< 59s`, zero overlapping clips, zero sponsor/promo plugs.
 - **Editorial Gold Captions + 3s Hook Pill:** Minimalist translucent slate pill + warm gold (`#FFD166`) word-level highlight (not garish rainbow spam) + upper-center first-3-second hook overlay.
 - **Strict Drive-First Order:** Every clip syncs to Google Drive (and returns a confirmed file ID) *before* YouTube scheduling begins.
@@ -35,18 +35,18 @@ Watched Channel RSS (MrBeast)  OR  Any YouTube URL (Actions form / Colab)
 
 ## Project Layout
 
-- `config.json` — watched channels, Shorts duration bounds (`8s–58s`), 3 daily schedule slots (`Asia/Kolkata`), render settings
+- `config.json` — watched channels, Shorts duration bounds (`30s–58s`), 3 daily schedule slots (`Asia/Kolkata`), render settings (`1440×1440`)
 - `state.json` — tracks processed video IDs, published Drive files, and `last_scheduled_utc` (prevents duplicates & slot collisions)
 - `src/pipeline.py` — main CLI (`--mode auto`, `--mode url`, `--mode publish-drive`)
 - `src/downloader.py` — free RSS watcher + resilient `yt-dlp` downloader (full audio + padded sections)
 - `src/picker.py` — Gemini Flash retention scorer + no-key audio/transcript fallback + promo filter
-- `src/clipper.py` — smart `9:16` scene-aware face/subject cropper (zero extra text/overlays)
+- `src/clipper.py` — smart `1:1` scene-aware face/subject cropper for landscape or portrait sources (zero extra text/overlays)
 - `src/drive_client.py` — Google Drive folder sync (`ready/` → `posted/` queue support)
 - `src/youtube_client.py` — resumable YouTube Shorts uploader + collision-free 3/day scheduler
 - `src/notify.py` — optional Telegram completion alerts
 - `scripts/setup_auth.py` — one-time Google OAuth setup (`token.json` + `token.b64`)
 - `scripts/encode_secret.py` — base64 helper for GitHub Secrets (e.g. `cookies.txt`)
-- `.github/workflows/auto_clip_and_schedule.yml` — 24/7 cron watcher (every 6h) + manual form (works from mobile!)
+- `.github/workflows/auto_clip_and_schedule.yml` — 24/7 cron watcher (every 30 min) + manual form (works from mobile!)
 - `.github/workflows/drive_queue_publisher.yml` — 24/7 Drive `ready/` → YouTube 3/day publisher
 - `colab/Colab_AutoClipper.ipynb` — Google Colab runner (renders straight into Drive `ready/` with zero laptop!)
 
@@ -90,5 +90,5 @@ Create a **private** repository on GitHub, push this folder, then go to **Settin
 
 ## Important Realities
 - **Datacenter IP blocks:** GitHub Actions and Colab run on cloud IPs, so YouTube sometimes asks `yt-dlp` to confirm you're not a bot. Use a **burner** `cookies.txt` (`YT_COOKIES_B64`) or `PROXY_URL` when running in the cloud — never use your main channel's cookies.
-- **No guaranteed virality:** This optimizes hook pacing, dynamic `8s–58s` retention lengths, promo filtering, framing, `-14 LUFS` audio, and peak posting slots — actual reach depends on YouTube's audience response.
+- **No guaranteed virality:** This optimizes hook pacing, dynamic `30s–58s` retention lengths, promo filtering, square framing, `-14 LUFS` audio, and peak posting slots — actual reach depends on YouTube's audience response.
 - **YouTube Monetization (Reused Content):** Pure un-commentated clips of MrBeast videos can still be rejected from AdSense under YouTube's Reused Content policy even if fan clips are tolerated.

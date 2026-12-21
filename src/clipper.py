@@ -82,6 +82,14 @@ def _find_face_center_x(frame_bgr, frontal, profile, orig_w: int) -> float | Non
     return best_cx
 
 
+def _find_face_center_y(frame_bgr, frontal, profile, orig_h: int) -> float | None:
+    """Vertical counterpart: rotate CCW so image y becomes x, then reuse the face finder."""
+    if frontal is None and profile is None:
+        return None
+    rot = cv2.rotate(frame_bgr, cv2.ROTATE_90_COUNTERCLOCKWISE)
+    return _find_face_center_x(rot, frontal, profile, orig_h)
+
+
 def _find_salient_x(frame_small, prev_small, orig_w: int) -> float:
     gray = cv2.cvtColor(frame_small, cv2.COLOR_BGR2GRAY).astype(np.float32)
     gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
@@ -101,21 +109,47 @@ def _find_salient_x(frame_small, prev_small, orig_w: int) -> float:
     return (peak_idx / float(w)) * orig_w
 
 
-def _compute_crop_centers(cap, start_frame: int, end_frame: int, orig_w: int, orig_h: int):
-    n = end_frame - start_frame
-    # If source is already vertical or near-vertical, keep full width
-    if orig_w / orig_h <= 9 / 16 + 0.02:
-        return np.full(n, orig_w / 2.0, dtype=np.float32), orig_w, [], n
+def _find_salient_y(frame_small, prev_small, orig_h: int) -> float:
+    """Vertical counterpart of _find_salient_x for portrait sources."""
+    rot = cv2.rotate(frame_small, cv2.ROTATE_90_COUNTERCLOCKWISE)
+    prev_rot = cv2.rotate(prev_small, cv2.ROTATE_90_COUNTERCLOCKWISE) if prev_small is not None else None
+    return _find_salient_x(rot, prev_rot, orig_h)
 
-    crop_w = int(round(orig_h * 9 / 16))
-    if crop_w % 2 != 0:
+
+def _compute_crop_centers(cap, start_frame: int, end_frame: int, orig_w: int, orig_h: int, target_aspect: float):
+    """Track the subject along the crop axis for any target aspect ratio (1:1, 9:16, ...)."""
+    n = end_frame - start_frame
+    src_aspect = orig_w / orig_h
+
+    # Source already matches the target ratio: keep the whole frame.
+    if abs(src_aspect - target_aspect) <= 0.02:
+        return (
+            np.full(n, orig_w / 2.0, dtype=np.float32),
+            np.full(n, orig_h / 2.0, dtype=np.float32),
+            orig_w, orig_h, [], n,
+        )
+
+    landscape = src_aspect > target_aspect
+    if landscape:
+        crop_w = int(round(orig_h * target_aspect))
+        crop_h = orig_h
+        axis_full, crop_len = orig_w, crop_w
+    else:
+        crop_w = orig_w
+        crop_h = int(round(orig_w / target_aspect))
+        axis_full, crop_len = orig_h, crop_h
+    if crop_w % 2:
         crop_w -= 1
-    half = crop_w / 2.0
-    min_cx, max_cx = half, orig_w - half
+    if crop_h % 2:
+        crop_h -= 1
+    half = crop_len / 2.0
+    min_c, max_c = half, axis_full - half
+    if max_c < min_c:
+        min_c = max_c = axis_full / 2.0
 
     frontal, profile = _load_cascades()
     frames_small = []
-    face_samples = {}
+    face_samples: dict[int, float] = {}
 
     cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
     for i in range(n):
@@ -125,13 +159,16 @@ def _compute_crop_centers(cap, start_frame: int, end_frame: int, orig_w: int, or
         frames_small.append(cv2.resize(frame, (256, 144), interpolation=cv2.INTER_AREA))
         if i % 6 == 0:
             med = cv2.resize(frame, (480, 270), interpolation=cv2.INTER_AREA)
-            fx = _find_face_center_x(med, frontal, profile, orig_w)
-            if fx is not None:
-                face_samples[i] = float(np.clip(fx, min_cx, max_cx))
+            if landscape:
+                c = _find_face_center_x(med, frontal, profile, orig_w)
+            else:
+                c = _find_face_center_y(med, frontal, profile, orig_h)
+            if c is not None:
+                face_samples[i] = float(np.clip(c, min_c, max_c))
 
     actual_n = len(frames_small)
     cuts = _detect_cuts(frames_small)
-    centers = np.full(actual_n, orig_w / 2.0, dtype=np.float32)
+    centers = np.full(actual_n, axis_full / 2.0, dtype=np.float32)
     shot_info = []
 
     for s_idx in range(len(cuts) - 1):
@@ -144,8 +181,8 @@ def _compute_crop_centers(cap, start_frame: int, end_frame: int, orig_w: int, or
             if len(ys) >= 3:
                 ymed = np.array([np.median(ys[max(0, k - 1):min(len(ys), k + 2)]) for k in range(len(ys))], dtype=np.float32)
                 ys = ymed
-            if np.ptp(ys) < orig_w * 0.12:
-                centers[a:b] = float(np.clip(np.median(ys), min_cx, max_cx))
+            if np.ptp(ys) < axis_full * 0.12:
+                centers[a:b] = float(np.clip(np.median(ys), min_c, max_c))
                 mode = "face-static"
             else:
                 interp = np.interp(np.arange(a, b), xs, ys)
@@ -154,14 +191,18 @@ def _compute_crop_centers(cap, start_frame: int, end_frame: int, orig_w: int, or
                 for k in range(1, len(interp)):
                     delta = interp[k] - smoothed[k - 1]
                     smoothed[k] = smoothed[k - 1] if abs(delta) < 10.0 else smoothed[k - 1] + 0.14 * delta
-                centers[a:b] = np.clip(smoothed, min_cx, max_cx)
+                centers[a:b] = np.clip(smoothed, min_c, max_c)
                 mode = "face-track"
         else:
             sals = []
             for fi in range(a, b, max(1, (b - a) // 10)):
                 prev = frames_small[fi - 1] if fi > a else None
-                sals.append(_find_salient_x(frames_small[fi], prev, orig_w))
-            centers[a:b] = float(np.clip(np.median(sals) if sals else orig_w / 2.0, min_cx, max_cx))
+                sal = (
+                    _find_salient_x(frames_small[fi], prev, orig_w)
+                    if landscape else _find_salient_y(frames_small[fi], prev, orig_h)
+                )
+                sals.append(sal)
+            centers[a:b] = float(np.clip(np.median(sals) if sals else axis_full / 2.0, min_c, max_c))
             mode = "salient-static"
 
         shot_info.append({
@@ -169,10 +210,10 @@ def _compute_crop_centers(cap, start_frame: int, end_frame: int, orig_w: int, or
             "start_frame": a,
             "end_frame": b,
             "mode": mode,
-            "cx": round(float(np.median(centers[a:b])), 1),
+            "center": round(float(np.median(centers[a:b])), 1),
         })
 
-    return centers, crop_w, shot_info, actual_n
+    return centers, crop_w, crop_h, shot_info, actual_n
 
 
 def render_smart_short(
@@ -185,10 +226,10 @@ def render_smart_short(
     audio_start_sec: float | None = None,
     ass_path: Path | None = None,
 ) -> dict:
-    """Render a strict 2K (1440x2560) smart 9:16 Short with optional editorial captions & 3s hook."""
+    """Render a strict square (default 1440x1440) Short with optional editorial captions & 3s hook."""
     clips_cfg = cfg["clips"]
     target_w = int(clips_cfg.get("target_width", 1440))
-    target_h = int(clips_cfg.get("target_height", 2560))
+    target_h = int(clips_cfg.get("target_height", 1440))
     crf = str(clips_cfg.get("crf", 17))
     preset = str(clips_cfg.get("preset", "fast"))
     lufs = float(clips_cfg.get("audio_lufs", -14))
@@ -211,8 +252,10 @@ def render_smart_short(
         cap.release()
         raise RuntimeError(f"Rendered clip too short ({duration:.2f}s)")
 
-    centers, crop_w, shot_info, actual_n = _compute_crop_centers(cap, start_frame, end_frame, orig_w, orig_h)
-    half = crop_w // 2
+    centers, crop_w, crop_h, shot_info, actual_n = _compute_crop_centers(
+        cap, start_frame, end_frame, orig_w, orig_h, target_w / target_h
+    )
+    source_is_landscape = orig_w / orig_h >= target_w / target_h
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     log_path = out_path.with_suffix(".ffmpeg.log")
@@ -235,7 +278,7 @@ def render_smart_short(
     cmd = [
         get_ffmpeg_exe(), "-y",
         "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "bgr24",
-        "-s", f"{crop_w}x{orig_h}", "-r", f"{fps:.6f}", "-i", "-",
+        "-s", f"{crop_w}x{crop_h}", "-r", f"{fps:.6f}", "-i", "-",
         "-ss", f"{a_ss:.3f}", "-t", f"{duration:.3f}", "-i", str(Path(a_src).resolve()),
         "-map", "0:v:0", "-map", "1:a:0",
         "-vf", vf_chain,
@@ -257,9 +300,13 @@ def render_smart_short(
                 ok, frame = cap.read()
                 if not ok:
                     break
-                x0 = int(round(centers[i] - half))
-                x0 = max(0, min(orig_w - crop_w, x0))
-                cropped = np.ascontiguousarray(frame[:, x0:x0 + crop_w])
+                if source_is_landscape:
+                    x0 = max(0, min(orig_w - crop_w, int(round(centers[i] - crop_w / 2.0))))
+                    y0 = 0
+                else:
+                    x0 = 0
+                    y0 = max(0, min(orig_h - crop_h, int(round(centers[i] - crop_h / 2.0))))
+                cropped = np.ascontiguousarray(frame[y0:y0 + crop_h, x0:x0 + crop_w])
                 proc.stdin.write(cropped.tobytes())
         finally:
             if proc.stdin:

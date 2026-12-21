@@ -57,7 +57,7 @@ def _infer_stage(line: str) -> str | None:
     if "cached source saved" in low:
         return "Source saved to Drive! Starting edit..."
     if "[4/6]" in low or "[4/5]" in low or "rendering" in low:
-        return "Editing & rendering 2K 9:16 Short..."
+        return "Editing & rendering 1:1 square Short..."
     if "[5/6]" in low or "syncing all clips to google drive" in low:
         return "Uploading finished Shorts to Google Drive..."
     if "[6/6]" in low or "scheduling" in low:

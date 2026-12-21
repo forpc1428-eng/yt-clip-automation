@@ -89,7 +89,7 @@ def _process_video(
     batch_out.mkdir(parents=True, exist_ok=True)
 
     target_w = int(cfg["clips"].get("target_width", 1440))
-    target_h = int(cfg["clips"].get("target_height", 2560))
+    target_h = int(cfg["clips"].get("target_height", 1440))
 
     # Check/populate optional Google Drive `sources/` cache so a video is downloaded ONCE & reused forever
     cached_full_src = None
@@ -344,7 +344,7 @@ def _process_video(
     save_state(state)
 
     # Optional Telegram alert
-    lines = [f"Clipped {len(rendered_clips)} 2K Short(s): {meta['title']}"]
+    lines = [f"Clipped {len(rendered_clips)} square Short(s): {meta['title']}"]
     for cl in rendered_clips:
         yt_txt = f" | YT: {cl['youtube']['publish_at_local']}" if "youtube" in cl else ""
         lines.append(f"- {cl['title']} ({cl['duration']}s){yt_txt}")
@@ -524,7 +524,7 @@ def _process_local_video(
     batch_out = output_dir / batch_name
     batch_out.mkdir(parents=True, exist_ok=True)
     target_w = int(cfg["clips"].get("target_width", 1440))
-    target_h = int(cfg["clips"].get("target_height", 2560))
+    target_h = int(cfg["clips"].get("target_height", 1440))
 
     print(f"[3/5] Rendering strict {target_w}x{target_h} Shorts...")
     rendered_clips = []
@@ -1086,7 +1086,7 @@ def run_round_robin_batch(
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Smart 2K 24/7 YouTube Shorts Clipper & Scheduler")
+    p = argparse.ArgumentParser(description="Smart 1:1 square 24/7 YouTube Shorts Clipper & Scheduler")
     p.add_argument("--mode", choices=["auto", "url", "batch", "download-inbox", "local-batch", "cache-drive", "cloud-batch", "local", "publish-drive"], default="auto")
     p.add_argument("--url", default="", help="Specific YouTube video URL (for --mode url)")
     p.add_argument("--urls-file", default="", help="Path to text file with 1 YouTube URL per line")
