@@ -742,7 +742,10 @@ def run_cloud_batch_from_drive(
             video_files = filtered
             print(f"[cloud-batch] Filtered to {len(video_files)} selected Drive video(s): {[f['name'] for f in video_files]}")
         else:
-            print(f"[cloud-batch warn] No Drive videos matched filter {want_ids}; using all {len(video_files)} Drive videos.")
+            raise SystemExit(
+                f"ERROR: No Drive videos matched source filter {want_ids}. "
+                "Refusing to fall back to all Drive sources."
+            )
 
     if stock_target > 0:
         ready_id = drv.ensure_subfolder(cfg["drive"].get("ready_subfolder", "01_Ready_To_Post"))
