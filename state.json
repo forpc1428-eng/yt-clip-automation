@@ -28,132 +28,68 @@
   },
   "published_drive_files": {
     "1DG93a3BT-n3K_MWNyQCSsQBLSMvFFLRg": {
-      "name": "01_mrbeast_s_epic_fortnite_battle_royal.mp4",
-      "youtube_id": "ZIFKQkuVCvY",
-      "publish_at_utc": "2026-12-21T04:30:00Z"
+      "name": "01_mrbeast_s_epic_fortnite_battle_royal.mp4"
     },
     "1IXXVSpEmMlXf_BkOUmDhntzV54IATU5b": {
-      "name": "01_mrbeast_s_epic_fortnite_battle_royal.mp4",
-      "youtube_id": "8DGABAxic6M",
-      "publish_at_utc": "2026-12-21T10:00:00Z"
+      "name": "01_mrbeast_s_epic_fortnite_battle_royal.mp4"
     },
     "171OpRjrfs8UDDhKuZ-S8XvgT6K6iLw2r": {
-      "name": "01_mrbeast_s_epic_battle_royale_india_v.mp4",
-      "youtube_id": "NTjtWC6UVkM",
-      "publish_at_utc": "2026-12-21T15:00:00Z"
+      "name": "01_mrbeast_s_epic_battle_royale_india_v.mp4"
     },
     "1vibXl6CY6bxqOA4qtuNGSswzF4wKJfmo": {
-      "name": "01_mrbeast_s_epic_battle_royale_india_v.mp4",
-      "youtube_id": "P2hPd0H9nGs",
-      "publish_at_utc": "2026-12-22T04:30:00Z"
+      "name": "01_mrbeast_s_epic_battle_royale_india_v.mp4"
     },
     "1G2hUGZjMtFngmGZTldlhmuuhFsR0pWzR": {
-      "name": "01_mario_kart_in_real_life.mp4",
-      "youtube_id": "IBNNPsL8Dz0",
-      "publish_at_utc": "2026-12-22T10:00:00Z"
+      "name": "01_mario_kart_in_real_life.mp4"
     },
     "1SLOtkcGliEryrSjpjq_0Hpl_EpeADzyj": {
-      "name": "01_mario_kart_in_real_life.mp4",
-      "youtube_id": "oQ-TGGsTBsE",
-      "publish_at_utc": "2026-12-22T15:00:00Z"
+      "name": "01_mario_kart_in_real_life.mp4"
     },
     "19uYqLSDvujIQmsOxVAi5UWXTTifgovmV": {
-      "name": "01_i_bought_an_entire_grocery_store.mp4",
-      "youtube_id": "A14GBWBJrOc",
-      "publish_at_utc": "2026-12-23T04:30:00Z"
+      "name": "01_i_bought_an_entire_grocery_store.mp4"
     },
     "1KmkzEtdpCHgXnwEcUEI3p9rwWwD3cnlj": {
-      "name": "01_the_world_s_cheapest_plane_ticket.mp4",
-      "youtube_id": "1UNe9rAsIak",
-      "publish_at_utc": "2026-12-23T10:00:00Z"
+      "name": "01_the_world_s_cheapest_plane_ticket.mp4"
     },
     "1qMHBhT1OuW1Vm-zT6F4KOIHS19bkvEtK": {
-      "name": "01_the_world_s_cheapest_plane_ticket.mp4",
-      "youtube_id": "Wo7FdHqDysI",
-      "publish_at_utc": "2026-12-23T15:00:00Z"
+      "name": "01_the_world_s_cheapest_plane_ticket.mp4"
     },
     "1ewJZtCAzf24uNRZRd5ZbsqluDbUFx1gb": {
-      "name": "01_testing_a_1_car.mp4",
-      "youtube_id": "QQ_tVSrYj8k",
-      "publish_at_utc": "2026-12-24T04:30:00Z"
+      "name": "01_testing_a_1_car.mp4"
     }
   },
-  "scheduled_items": [
-    {
-      "video_id": "ZIFKQkuVCvY",
-      "title": "MrBeast's Epic Fortnite Battle Royale #Shorts",
-      "url": "https://youtube.com/shorts/ZIFKQkuVCvY",
-      "publish_at_utc": "2026-12-21T04:30:00Z",
-      "source_id": "1DG93a3BT-n3K_MWNyQCSsQBLSMvFFLRg"
-    },
-    {
-      "video_id": "8DGABAxic6M",
-      "title": "MrBeast's Epic Fortnite Battle Royale #Shorts",
-      "url": "https://youtube.com/shorts/8DGABAxic6M",
-      "publish_at_utc": "2026-12-21T10:00:00Z",
-      "source_id": "1IXXVSpEmMlXf_BkOUmDhntzV54IATU5b"
-    },
-    {
-      "video_id": "NTjtWC6UVkM",
-      "title": "MrBeast's Epic Battle Royale: India vs. France vs. USA #Shorts",
-      "url": "https://youtube.com/shorts/NTjtWC6UVkM",
-      "publish_at_utc": "2026-12-21T15:00:00Z",
-      "source_id": "171OpRjrfs8UDDhKuZ-S8XvgT6K6iLw2r"
-    },
-    {
-      "video_id": "P2hPd0H9nGs",
-      "title": "MrBeast's Epic Battle Royale: India vs. France vs. USA #Shorts",
-      "url": "https://youtube.com/shorts/P2hPd0H9nGs",
-      "publish_at_utc": "2026-12-22T04:30:00Z",
-      "source_id": "1vibXl6CY6bxqOA4qtuNGSswzF4wKJfmo"
-    },
-    {
-      "video_id": "IBNNPsL8Dz0",
-      "title": "Mario Kart in Real Life #Shorts",
-      "url": "https://youtube.com/shorts/IBNNPsL8Dz0",
-      "publish_at_utc": "2026-12-22T10:00:00Z",
-      "source_id": "1G2hUGZjMtFngmGZTldlhmuuhFsR0pWzR"
-    },
-    {
-      "video_id": "oQ-TGGsTBsE",
-      "title": "Mario Kart in Real Life #Shorts",
-      "url": "https://youtube.com/shorts/oQ-TGGsTBsE",
-      "publish_at_utc": "2026-12-22T15:00:00Z",
-      "source_id": "1SLOtkcGliEryrSjpjq_0Hpl_EpeADzyj"
-    },
-    {
-      "video_id": "A14GBWBJrOc",
-      "title": "I Bought an Entire Grocery Store #Shorts",
-      "url": "https://youtube.com/shorts/A14GBWBJrOc",
-      "publish_at_utc": "2026-12-23T04:30:00Z",
-      "source_id": "19uYqLSDvujIQmsOxVAi5UWXTTifgovmV"
-    },
-    {
-      "video_id": "1UNe9rAsIak",
-      "title": "The World's Cheapest Plane Ticket #Shorts",
-      "url": "https://youtube.com/shorts/1UNe9rAsIak",
-      "publish_at_utc": "2026-12-23T10:00:00Z",
-      "source_id": "1KmkzEtdpCHgXnwEcUEI3p9rwWwD3cnlj"
-    },
-    {
-      "video_id": "Wo7FdHqDysI",
-      "title": "The World's Cheapest Plane Ticket #Shorts",
-      "url": "https://youtube.com/shorts/Wo7FdHqDysI",
-      "publish_at_utc": "2026-12-23T15:00:00Z",
-      "source_id": "1qMHBhT1OuW1Vm-zT6F4KOIHS19bkvEtK"
-    },
-    {
-      "video_id": "QQ_tVSrYj8k",
-      "title": "Testing a $1 Car #Shorts",
-      "url": "https://youtube.com/shorts/QQ_tVSrYj8k",
-      "publish_at_utc": "2026-12-24T04:30:00Z",
-      "source_id": "1ewJZtCAzf24uNRZRd5ZbsqluDbUFx1gb"
-    }
-  ],
+  "scheduled_items": [],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2026-12-24T04:30:00Z",
-  "history": [],
+  "last_scheduled_utc": "2026-12-21T14:24:57Z",
+  "history": [
+    {
+      "event": "youtube_cleanup",
+      "deleted_ids": [
+        "-LeNjuCf6ys",
+        "1UNe9rAsIak",
+        "8DGABAxic6M",
+        "A14GBWBJrOc",
+        "FypwNiouxcw",
+        "IBNNPsL8Dz0",
+        "KqPrKvG35R4",
+        "NTjtWC6UVkM",
+        "OgCYWFnO0Tc",
+        "P2hPd0H9nGs",
+        "QQ_tVSrYj8k",
+        "RS4vhiN0kNI",
+        "T4Uc7NJRbFY",
+        "Wo7FdHqDysI",
+        "ZIFKQkuVCvY",
+        "c-zmFfwZTIQ",
+        "fCngaLB4SFk",
+        "oQ-TGGsTBsE",
+        "pjzC4048bhU",
+        "zmZf174M5N4"
+      ],
+      "at_utc": "2026-12-21T14:24:57Z"
+    }
+  ],
   "video_clip_ranges": {
     "hUYP14z7zOQ": [
       [
@@ -285,5 +221,27 @@
         1255.0
       ]
     ]
-  }
+  },
+  "deleted_youtube_ids": [
+    "-LeNjuCf6ys",
+    "1UNe9rAsIak",
+    "8DGABAxic6M",
+    "A14GBWBJrOc",
+    "FypwNiouxcw",
+    "IBNNPsL8Dz0",
+    "KqPrKvG35R4",
+    "NTjtWC6UVkM",
+    "OgCYWFnO0Tc",
+    "P2hPd0H9nGs",
+    "QQ_tVSrYj8k",
+    "RS4vhiN0kNI",
+    "T4Uc7NJRbFY",
+    "Wo7FdHqDysI",
+    "ZIFKQkuVCvY",
+    "c-zmFfwZTIQ",
+    "fCngaLB4SFk",
+    "oQ-TGGsTBsE",
+    "pjzC4048bhU",
+    "zmZf174M5N4"
+  ]
 }
