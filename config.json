@@ -44,7 +44,7 @@
     "strict_drive_first": true,
     "cache_source_in_drive": true,
     "max_cached_sources": 25,
-    "source_max_height": 2160,
+    "source_max_height": 1440,
     "sources_subfolder": "03_Source_Cache",
     "inbox_subfolder": "04_Inbox_Drop",
     "ready_subfolder": "01_Ready_To_Post",

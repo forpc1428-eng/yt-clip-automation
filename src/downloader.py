@@ -268,11 +268,11 @@ def download_full_video(
     if out_path.exists() and out_path.stat().st_size > 1_000_000:
         return out_path
     a_fmt = audio_format_id or "bestaudio[language^=en]/bestaudio"
+    # Respect max_height first: a cached 4K source is needlessly large for a 1440px Short.
     fmt = (
-        f"401+{a_fmt}/313+{a_fmt}/bestvideo[height=2160]+{a_fmt}/"
-        f"400+{a_fmt}/271+{a_fmt}/bestvideo[height=1440]+{a_fmt}/"
-        f"616+{a_fmt}/270+{a_fmt}/614+{a_fmt}/137+{a_fmt}/"
-        f"bestvideo[height<={max_height}]+{a_fmt}/best[height<={max_height}]/best"
+        f"bestvideo[height<={max_height}][ext=mp4]+{a_fmt}/"
+        f"bestvideo[height<={max_height}]+{a_fmt}/"
+        f"best[height<={max_height}]/best"
     )
     cmd = _base_ytdlp_cmd(work_dir) + [
         "-f", fmt,
