@@ -71,6 +71,11 @@
       "name": "01_the_world_s_cheapest_plane_ticket.mp4",
       "youtube_id": "Wo7FdHqDysI",
       "publish_at_utc": "2026-12-23T15:00:00Z"
+    },
+    "1ewJZtCAzf24uNRZRd5ZbsqluDbUFx1gb": {
+      "name": "01_testing_a_1_car.mp4",
+      "youtube_id": "QQ_tVSrYj8k",
+      "publish_at_utc": "2026-12-24T04:30:00Z"
     }
   },
   "scheduled_items": [
@@ -136,11 +141,18 @@
       "url": "https://youtube.com/shorts/Wo7FdHqDysI",
       "publish_at_utc": "2026-12-23T15:00:00Z",
       "source_id": "1qMHBhT1OuW1Vm-zT6F4KOIHS19bkvEtK"
+    },
+    {
+      "video_id": "QQ_tVSrYj8k",
+      "title": "Testing a $1 Car #Shorts",
+      "url": "https://youtube.com/shorts/QQ_tVSrYj8k",
+      "publish_at_utc": "2026-12-24T04:30:00Z",
+      "source_id": "1ewJZtCAzf24uNRZRd5ZbsqluDbUFx1gb"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2026-12-23T15:00:00Z",
+  "last_scheduled_utc": "2026-12-24T04:30:00Z",
   "history": [],
   "video_clip_ranges": {
     "hUYP14z7zOQ": [
