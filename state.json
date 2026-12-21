@@ -58,10 +58,81 @@
       "name": "01_testing_a_1_car.mp4"
     }
   },
-  "scheduled_items": [],
+  "scheduled_items": [
+    {
+      "video_id": "GfuuGgKhnEc",
+      "title": "$1 vs $100,000,000 Car! | Highlight 1",
+      "url": "https://youtube.com/shorts/GfuuGgKhnEc",
+      "publish_at_utc": "2026-12-22T04:30:00Z",
+      "source_id": "KrLj6nc516A"
+    },
+    {
+      "video_id": "RXjz3HTT82Q",
+      "title": "Last Person in Circle Wins Half a Million Dollars",
+      "url": "https://youtube.com/shorts/RXjz3HTT82Q",
+      "publish_at_utc": "2026-12-22T10:00:00Z",
+      "source_id": "zxYjTTXc-J8"
+    },
+    {
+      "video_id": "iqy5ZQHOxHI",
+      "title": "Surviving in a Grocery Store for $10,000 a Day",
+      "url": "https://youtube.com/shorts/iqy5ZQHOxHI",
+      "publish_at_utc": "2026-12-22T15:00:00Z",
+      "source_id": "tnTPaLOaHz8"
+    },
+    {
+      "video_id": "05o5u-RV2t4",
+      "title": "Surviving 7 Days on a Deserted Island",
+      "url": "https://youtube.com/shorts/05o5u-RV2t4",
+      "publish_at_utc": "2026-12-23T04:30:00Z",
+      "source_id": "erLbbextvlY"
+    },
+    {
+      "video_id": "mzv15omkGNc",
+      "title": "50 YouTubers Fight For $1,000,000 | Highlight 1",
+      "url": "https://youtube.com/shorts/mzv15omkGNc",
+      "publish_at_utc": "2026-12-23T10:00:00Z",
+      "source_id": "4SNThp0YiU4"
+    },
+    {
+      "video_id": "cAC-sDgRQd4",
+      "title": "Insane $1M Hotel Room Fireworks Finale",
+      "url": "https://youtube.com/shorts/cAC-sDgRQd4",
+      "publish_at_utc": "2026-12-23T15:00:00Z",
+      "source_id": "iogcY_4xGjo"
+    },
+    {
+      "video_id": "shehX-0tbxw",
+      "title": "Survive 100 Days Trapped, Win $500,000 | Highlight 1",
+      "url": "https://youtube.com/shorts/shehX-0tbxw",
+      "publish_at_utc": "2026-12-24T04:30:00Z",
+      "source_id": "9RhWXPcKBI8"
+    },
+    {
+      "video_id": "g-dVdVlHot8",
+      "title": "$1 vs $250,000 Vacation! | Highlight 1",
+      "url": "https://youtube.com/shorts/g-dVdVlHot8",
+      "publish_at_utc": "2026-12-24T10:00:00Z",
+      "source_id": "jObOjhUkf50"
+    },
+    {
+      "video_id": "_VnKNn_9MXw",
+      "title": "Ages 1 - 100 Fight For $500,000 | Highlight 1",
+      "url": "https://youtube.com/shorts/_VnKNn_9MXw",
+      "publish_at_utc": "2026-12-24T15:00:00Z",
+      "source_id": "FM7Z-Xq8Drc"
+    },
+    {
+      "video_id": "1fZyKw9QChk",
+      "title": "$1 vs $69 Million Luxury House Comparison",
+      "url": "https://youtube.com/shorts/1fZyKw9QChk",
+      "publish_at_utc": "2026-12-25T04:30:00Z",
+      "source_id": "3ryID_SwU5E"
+    }
+  ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2026-12-21T14:24:57Z",
+  "last_scheduled_utc": "2026-12-25T04:30:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
@@ -107,6 +178,10 @@
       [
         1003.0,
         1045.0
+      ],
+      [
+        603.0,
+        646.0
       ]
     ],
     "1WEAJ-DFkHE": [
@@ -117,12 +192,24 @@
       [
         0.0,
         35.0
+      ],
+      [
+        29.5,
+        63.5
       ]
     ],
     "KrLj6nc516A": [
       [
         43.5,
         77.0
+      ],
+      [
+        693.0,
+        736.0
+      ],
+      [
+        906.8,
+        936.8
       ]
     ],
     "48h57PspBec": [
@@ -135,65 +222,113 @@
       [
         1014.0,
         1062.8
+      ],
+      [
+        1032.8,
+        1062.8
+      ],
+      [
+        0.0,
+        37.0
       ]
     ],
     "tnTPaLOaHz8": [
       [
         0.0,
         39.0
+      ],
+      [
+        108.0,
+        145.0
       ]
     ],
     "erLbbextvlY": [
       [
         0.0,
         48.0
+      ],
+      [
+        12.0,
+        52.0
       ]
     ],
     "4SNThp0YiU4": [
       [
         134.0,
         174.0
+      ],
+      [
+        12.0,
+        55.0
       ]
     ],
     "iogcY_4xGjo": [
       [
         0.0,
         55.0
+      ],
+      [
+        909.8,
+        939.8
       ]
     ],
     "9RhWXPcKBI8": [
       [
         1205.0,
         1255.0
+      ],
+      [
+        577.0,
+        620.0
       ]
     ],
     "jObOjhUkf50": [
       [
         0.0,
         51.0
+      ],
+      [
+        76.0,
+        119.0
       ]
     ],
     "FM7Z-Xq8Drc": [
       [
         1504.8,
         1534.8
+      ],
+      [
+        12.0,
+        55.0
       ]
     ],
     "3ryID_SwU5E": [
       [
         0.44,
         30.44
+      ],
+      [
+        985.8,
+        1015.8
       ]
     ],
     "PWirijQkH4M": [
       [
         1060.0,
         1115.0
+      ],
+      [
+        14.0,
+        57.0
       ]
     ],
     "yhB3BgJyGl8": [
       [
         1054.0,
+        1084.8
+      ],
+      [
+        1054.8,
         1084.8
       ]
     ],
@@ -201,24 +336,40 @@
       [
         52.0,
         99.0
+      ],
+      [
+        267.0,
+        310.0
       ]
     ],
     "gHzuabZUd6c": [
       [
         999.8,
         1029.8
+      ],
+      [
+        253.0,
+        296.0
       ]
     ],
     "KOEfDvr4DcQ": [
       [
         0.0,
         50.0
+      ],
+      [
+        141.0,
+        184.0
       ]
     ],
     "0BjlBnfHcHM": [
       [
         1205.0,
         1255.0
+      ],
+      [
+        1054.0,
+        1094.0
       ]
     ]
   },
