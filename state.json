@@ -71,6 +71,21 @@
       "name": "01_the_1_yacht_sinking_disaster.mp4",
       "youtube_id": "WDYkmMRMpis",
       "publish_at_utc": "2026-12-26T04:30:00Z"
+    },
+    "1QLZuXN9dboq67al5LYxC0QCsLn3x-m7X": {
+      "name": "01_the_ultimate_plot_twist_who_wins_the.mp4",
+      "youtube_id": "lN_OWPcss-4",
+      "publish_at_utc": "2026-12-26T10:00:00Z"
+    },
+    "1eh9g6uPBBBlF6yikgwvYEwoETYv0XBxO": {
+      "name": "01_the_ultimate_plot_twist_who_wins_the.mp4",
+      "youtube_id": "5ir8GSGp07g",
+      "publish_at_utc": "2026-12-26T15:00:00Z"
+    },
+    "1k2eodiGWhLslJD4ZAKgK_1NyOBEcDVgs": {
+      "name": "01_i_bought_this_entire_grocery_store.mp4",
+      "youtube_id": "uw-_M-2HkSw",
+      "publish_at_utc": "2026-12-27T04:30:00Z"
     }
   },
   "scheduled_items": [
@@ -164,11 +179,32 @@
       "url": "https://youtube.com/shorts/WDYkmMRMpis",
       "publish_at_utc": "2026-12-26T04:30:00Z",
       "source_id": "1RRDDi9BNrAxvebmizTTLaY4JO5eiBYk2"
+    },
+    {
+      "video_id": "lN_OWPcss-4",
+      "title": "The Ultimate Plot Twist: Who Wins the $500,000?",
+      "url": "https://youtube.com/shorts/lN_OWPcss-4",
+      "publish_at_utc": "2026-12-26T10:00:00Z",
+      "source_id": "1QLZuXN9dboq67al5LYxC0QCsLn3x-m7X"
+    },
+    {
+      "video_id": "5ir8GSGp07g",
+      "title": "The Ultimate Plot Twist: Who Wins the $500,000?",
+      "url": "https://youtube.com/shorts/5ir8GSGp07g",
+      "publish_at_utc": "2026-12-26T15:00:00Z",
+      "source_id": "1eh9g6uPBBBlF6yikgwvYEwoETYv0XBxO"
+    },
+    {
+      "video_id": "uw-_M-2HkSw",
+      "title": "I Bought This Entire Grocery Store",
+      "url": "https://youtube.com/shorts/uw-_M-2HkSw",
+      "publish_at_utc": "2026-12-27T04:30:00Z",
+      "source_id": "1k2eodiGWhLslJD4ZAKgK_1NyOBEcDVgs"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2026-12-26T04:30:00Z",
+  "last_scheduled_utc": "2026-12-27T04:30:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
