@@ -56,6 +56,21 @@
     },
     "1ewJZtCAzf24uNRZRd5ZbsqluDbUFx1gb": {
       "name": "01_testing_a_1_car.mp4"
+    },
+    "1JZvUsQdcMH-rhNwTSZ_CgCzHmqekRaF2": {
+      "name": "01_testing_a_1_car.mp4",
+      "youtube_id": "UM8YLBaA-pU",
+      "publish_at_utc": "2026-12-25T10:00:00Z"
+    },
+    "1S5JWb_2Vr-75BbmKBgWhQYxn6FAIoai9": {
+      "name": "01_the_1_yacht_sinking_disaster.mp4",
+      "youtube_id": "NDG4QeYK8lg",
+      "publish_at_utc": "2026-12-25T15:00:00Z"
+    },
+    "1RRDDi9BNrAxvebmizTTLaY4JO5eiBYk2": {
+      "name": "01_the_1_yacht_sinking_disaster.mp4",
+      "youtube_id": "WDYkmMRMpis",
+      "publish_at_utc": "2026-12-26T04:30:00Z"
     }
   },
   "scheduled_items": [
@@ -128,11 +143,32 @@
       "url": "https://youtube.com/shorts/1fZyKw9QChk",
       "publish_at_utc": "2026-12-25T04:30:00Z",
       "source_id": "3ryID_SwU5E"
+    },
+    {
+      "video_id": "UM8YLBaA-pU",
+      "title": "Testing a $1 Car",
+      "url": "https://youtube.com/shorts/UM8YLBaA-pU",
+      "publish_at_utc": "2026-12-25T10:00:00Z",
+      "source_id": "1JZvUsQdcMH-rhNwTSZ_CgCzHmqekRaF2"
+    },
+    {
+      "video_id": "NDG4QeYK8lg",
+      "title": "The $1 Yacht Sinking Disaster",
+      "url": "https://youtube.com/shorts/NDG4QeYK8lg",
+      "publish_at_utc": "2026-12-25T15:00:00Z",
+      "source_id": "1S5JWb_2Vr-75BbmKBgWhQYxn6FAIoai9"
+    },
+    {
+      "video_id": "WDYkmMRMpis",
+      "title": "The $1 Yacht Sinking Disaster",
+      "url": "https://youtube.com/shorts/WDYkmMRMpis",
+      "publish_at_utc": "2026-12-26T04:30:00Z",
+      "source_id": "1RRDDi9BNrAxvebmizTTLaY4JO5eiBYk2"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2026-12-25T04:30:00Z",
+  "last_scheduled_utc": "2026-12-26T04:30:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
