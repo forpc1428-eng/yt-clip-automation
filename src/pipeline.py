@@ -702,6 +702,25 @@ def cache_sources_to_drive(
     return cached
 
 
+def _push_live_state_if_ci(state: dict, live_info: dict | None) -> None:
+    """Persist live cloud progress into state.json and push in GitHub Actions so the web panel updates live."""
+    state["cloud_live"] = live_info
+    save_state(state)
+    if os.getenv("GITHUB_ACTIONS", "").lower() != "true":
+        return
+    import subprocess as _sp
+    try:
+        _sp.run(["git", "config", "user.name", "github-actions[bot]"], cwd=str(ROOT_DIR), check=False, capture_output=True)
+        _sp.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], cwd=str(ROOT_DIR), check=False, capture_output=True)
+        _sp.run(["git", "add", "state.json"], cwd=str(ROOT_DIR), check=False, capture_output=True)
+        msg = "chore: live cloud progress [skip ci]"
+        _sp.run(["git", "commit", "-m", msg], cwd=str(ROOT_DIR), check=False, capture_output=True)
+        _sp.run(["git", "pull", "--rebase", "--autostash", "origin", "main"], cwd=str(ROOT_DIR), check=False, capture_output=True)
+        _sp.run(["git", "push", "origin", "main"], cwd=str(ROOT_DIR), check=False, capture_output=True, timeout=20)
+    except Exception:
+        pass
+
+
 def run_cloud_batch_from_drive(
     total_clips: int,
     cfg: dict,
@@ -764,6 +783,11 @@ def run_cloud_batch_from_drive(
     made = 0
     round_num = 1
     meta_cache: dict[str, dict] = {}
+    _push_live_state_if_ci(state, {
+        "running": True, "made": 0, "total": total_clips, "remaining": total_clips,
+        "current_video": "", "stage": f"Starting cloud batch ({len(video_files)} Drive videos)",
+        "updated_at": utc_now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+    })
 
     while made < total_clips:
         made_this_round = 0
@@ -775,6 +799,11 @@ def run_cloud_batch_from_drive(
             vid = Path(vname).stem
             local_mp4 = cache_dir / vname
             print(f"[cloud {idx}/{len(video_files)}] {vname}")
+            _push_live_state_if_ci(state, {
+                "running": True, "made": made, "total": total_clips, "remaining": max(0, total_clips - made),
+                "current_video": vname, "stage": f"Round {round_num}: clipping & scheduling {vname}",
+                "updated_at": utc_now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+            })
             try:
                 if not local_mp4.exists():
                     print(f"      Downloading {vname} from Drive/03_Source_Cache/...")
@@ -796,6 +825,12 @@ def run_cloud_batch_from_drive(
                 n_new = len(res.get("clips") or [])
                 made += n_new
                 made_this_round += n_new
+                _push_live_state_if_ci(state, {
+                    "running": made < total_clips, "made": made, "total": total_clips,
+                    "remaining": max(0, total_clips - made),
+                    "current_video": vname, "stage": f"Completed {made}/{total_clips} Shorts (last: {vname})",
+                    "updated_at": utc_now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+                })
             except Exception as exc:
                 print(f"[cloud warn] Skipped {vname} this round: {exc}")
         if made_this_round == 0:
@@ -803,6 +838,11 @@ def run_cloud_batch_from_drive(
             break
         round_num += 1
 
+    _push_live_state_if_ci(state, {
+        "running": False, "made": made, "total": total_clips, "remaining": max(0, total_clips - made),
+        "current_video": "", "stage": f"Finished! {made}/{total_clips} Shorts created",
+        "updated_at": utc_now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+    })
     print(f"\n[cloud-batch] Finished! Total Shorts created: {made}/{total_clips}")
     return made
 
