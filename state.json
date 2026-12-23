@@ -364,6 +364,10 @@
       [
         0.0,
         54.0
+      ],
+      [
+        0.0,
+        55.0
       ]
     ],
     "zxYjTTXc-J8": [
@@ -677,11 +681,11 @@
   ],
   "cloud_live": {
     "running": true,
-    "made": 20,
+    "made": 21,
     "total": 30,
-    "remaining": 10,
+    "remaining": 9,
     "current_video": "48h57PspBec.mp4",
-    "stage": "Round 2: clipping & scheduling 48h57PspBec.mp4",
-    "updated_at": "2026-12-23T12:42:39Z"
+    "stage": "Completed 21/30 Shorts (last: 48h57PspBec.mp4)",
+    "updated_at": "2026-12-23T12:45:37Z"
   }
 }
