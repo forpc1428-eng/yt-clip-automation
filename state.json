@@ -370,6 +370,10 @@
       [
         0.49,
         52.0
+      ],
+      [
+        0.5,
+        52.0
       ]
     ],
     "tnTPaLOaHz8": [
@@ -649,11 +653,11 @@
   ],
   "cloud_live": {
     "running": true,
-    "made": 13,
+    "made": 14,
     "total": 30,
-    "remaining": 17,
+    "remaining": 16,
     "current_video": "zxYjTTXc-J8.mp4",
-    "stage": "Round 1: clipping & scheduling zxYjTTXc-J8.mp4",
-    "updated_at": "2026-12-23T12:22:12Z"
+    "stage": "Completed 14/30 Shorts (last: zxYjTTXc-J8.mp4)",
+    "updated_at": "2026-12-23T12:25:35Z"
   }
 }
