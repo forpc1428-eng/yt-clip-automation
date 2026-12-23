@@ -582,6 +582,10 @@
       [
         133.0,
         178.0
+      ],
+      [
+        0.0,
+        45.0
       ]
     ],
     "KOEfDvr4DcQ": [
@@ -645,11 +649,11 @@
   ],
   "cloud_live": {
     "running": true,
-    "made": 12,
+    "made": 13,
     "total": 30,
-    "remaining": 18,
+    "remaining": 17,
     "current_video": "gHzuabZUd6c.mp4",
-    "stage": "Round 1: clipping & scheduling gHzuabZUd6c.mp4",
-    "updated_at": "2026-12-23T12:19:19Z"
+    "stage": "Completed 13/30 Shorts (last: gHzuabZUd6c.mp4)",
+    "updated_at": "2026-12-23T12:22:11Z"
   }
 }
