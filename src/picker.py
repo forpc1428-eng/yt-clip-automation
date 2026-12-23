@@ -360,8 +360,17 @@ def _pick_with_rules(
         if _title_quality(best_line) >= 3.0 and 16 <= len(base_title) <= 56:
             title = base_title
         else:
-            short_src = re.sub(r"[<>]", "", video_meta["title"]).strip()[:46].strip()
-            title = f"{short_src} | Highlight {len(candidates)+1}"
+            short_src = re.sub(r"[<>|]+", " ", video_meta["title"]).strip()
+            short_src = re.sub(r"\s+", " ", short_src)[:34].strip(" -!")
+            angles = [
+                f"Craziest Moment: {short_src}",
+                f"Nobody Expected This in {short_src}",
+                f"The Insane Twist in {short_src}",
+                f"How Did They Pull This Off? {short_src}",
+                f"Unreal Ending in {short_src}",
+                f"Biggest Shock in {short_src}",
+            ]
+            title = angles[len(candidates) % len(angles)][:60].strip()
         hook_words = [w for w in re.sub(r"[^A-Za-z0-9$ ]+", "", title).split() if w][:5]
         hook_line = " ".join(hook_words).upper() if len(hook_words) >= 2 else "WAIT FOR THE END"
 
@@ -394,6 +403,7 @@ def _pick_local_with_gemini_audio(
     count: int,
     min_sec: float,
     max_sec: float,
+    excluded_ranges: list[tuple[float, float]] | None = None,
 ) -> tuple[list[dict] | None, str | None]:
     """Use Gemini multimodal audio understanding when clipping a local .mp4 without YouTube subs."""
     if not get_gemini_keys() or not audio_path.exists():
@@ -410,13 +420,15 @@ def _pick_local_with_gemini_audio(
     ideal_min = cfg["clips"].get("ideal_min_seconds", 34)
     ideal_max = cfg["clips"].get("ideal_max_seconds", 52)
     default_cat = str(cfg["youtube"].get("category_id", "24"))
+    excl_txt = ", ".join(f"{s:.0f}s-{e:.0f}s" for s, e in (excluded_ranges or [])) or "None"
 
     prompt = f"""Listen to this video audio ("{video_title}", duration {duration:.1f}s) and pick the {count} BEST self-contained Shorts moments.
+Already-clipped time ranges (MUST AVOID completely): {excl_txt}
 Rules:
 1. Length strictly {min_sec}s–{max_sec}s (ideal {ideal_min}s–{ideal_max}s).
-2. First 3s must hook immediately; end on payoff/reaction.
-3. Skip sponsors/ads/outros; no overlapping clips.
-4. Title: 40-60 chars, searchable subject first, truthful payoff, no #Shorts in title.
+2. First 3s must hook immediately (instant action, shock, or conflict — zero slow intro); end on payoff/reaction.
+3. Skip sponsors/ads/outros; no overlapping clips and NEVER overlap {excl_txt}.
+4. Title: 40-60 chars, unique & scroll-stopping, searchable subject first, truthful payoff, no #Shorts or "| Highlight" in title.
  5. Description: 1-2 natural sentences with the main keyword/topic + 1 comment-sparking question.
  6. hashtags: 3-5 specific relevant tags (no # symbols in JSON values); tags: 6-10 contextual keywords.
  7. Return ONLY a JSON array of objects with: start, end, hook_score (1-10), hook_text (3-5 words), title, description, hashtags, tags, category_id, reason."""
@@ -436,7 +448,7 @@ Rules:
                     data = data["clips"]
                 if isinstance(data, list):
                     data.sort(key=lambda x: float(x.get("hook_score") or 0), reverse=True)
-                    bounded = _enforce_bounds(data, duration, min_sec, max_sec, count, default_cat=default_cat)
+                    bounded = _enforce_bounds(data, duration, min_sec, max_sec, count, default_cat=default_cat, excluded_ranges=excluded_ranges)
                     if bounded:
                         return bounded, m
             except Exception as exc:
@@ -470,7 +482,7 @@ def select_best_clips(
             picked, used_model = res
             return picked, f"gemini:{used_model}"
         if not entries and audio_path is not None:
-            res_a = _pick_local_with_gemini_audio(video_meta["title"], float(video_meta.get("duration") or 0), audio_path, cfg, n_clips, mn, mx)
+            res_a = _pick_local_with_gemini_audio(video_meta["title"], float(video_meta.get("duration") or 0), audio_path, cfg, n_clips, mn, mx, excluded_ranges=excluded_ranges)
             if res_a and res_a[0]:
                 return res_a[0], f"gemini-audio:{res_a[1]}"
     except Exception as exc:

@@ -6,7 +6,7 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
 from .auth import load_google_credentials
-from .utils import get_tz, retry_call
+from .utils import get_tz, load_state, retry_call
 
 
 def compute_next_schedule_slot(
@@ -117,7 +117,18 @@ class YouTubeClient:
         hashtags: list[str] | None = None,
     ) -> dict:
         yt_cfg = cfg["youtube"]
-        final_title = _format_title(title, int(yt_cfg.get("max_title_length", 70)))
+        max_tlen = int(yt_cfg.get("max_title_length", 70))
+        final_title = _format_title(title, max_tlen)
+        try:
+            used_titles = {str(x.get("title", "")).strip().lower() for x in load_state().get("scheduled_items", [])}
+            if final_title.lower() in used_titles:
+                for suffix in ("(Unseen Moment)", "(Wild Twist)", "(Insane Ending)", "(Close Call)", "(Must Watch)"):
+                    cand = _format_title(f"{final_title[:max_tlen - len(suffix) - 1]} {suffix}", max_tlen)
+                    if cand.lower() not in used_titles:
+                        final_title = cand
+                        break
+        except Exception:
+            pass
         final_desc = _format_description(
             description,
             tags,
@@ -136,6 +147,7 @@ class YouTubeClient:
                 "tags": tags[:12],
                 "categoryId": chosen_cat,
                 "defaultLanguage": yt_cfg.get("default_language", "en"),
+                "defaultAudioLanguage": yt_cfg.get("default_language", "en"),
             },
             "status": {
                 "privacyStatus": "private",
