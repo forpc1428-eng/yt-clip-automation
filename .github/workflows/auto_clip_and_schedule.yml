@@ -7,17 +7,22 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Pipeline mode (auto, cloud-batch, publish-drive, url)"
-        required: false
-        default: "auto"
+        description: "Mode (cloud-batch = Drive videos, zero YouTube block)"
+        type: choice
+        options:
+          - cloud-batch
+          - publish-drive
+          - url
+          - auto
+        default: "cloud-batch"
       video_url:
-        description: "Paste ANY YouTube URL (leave blank to auto-pick latest MrBeast video)"
+        description: "Optional: Drive video IDs (comma-separated) or blank = ALL Drive videos"
         required: false
         default: ""
       num_clips:
-        description: "How many square Shorts to create"
+        description: "Total Shorts to make (e.g. 30, 50, 60)"
         required: false
-        default: "3"
+        default: "30"
       min_sec:
         description: "Min clip duration (seconds)"
         required: false
