@@ -248,11 +248,18 @@
       "url": "https://youtube.com/shorts/gzVYbme-DeY",
       "publish_at_utc": "2026-12-28T10:00:00Z",
       "source_id": "1LbQsiYyZMjAiqmmONY3e8R4FoBWGwDGY"
+    },
+    {
+      "video_id": "ngxrhDKaSGU",
+      "title": "Hotel Room Has a Secret Raccoon",
+      "url": "https://youtube.com/shorts/ngxrhDKaSGU",
+      "publish_at_utc": "2026-12-28T15:00:00Z",
+      "source_id": "jObOjhUkf50"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2026-12-28T10:00:00Z",
+  "last_scheduled_utc": "2026-12-28T15:00:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
@@ -518,6 +525,10 @@
       [
         48.0,
         88.0
+      ],
+      [
+        48.0,
+        96.0
       ]
     ],
     "FM7Z-Xq8Drc": [
@@ -701,11 +712,11 @@
   ],
   "cloud_live": {
     "running": true,
-    "made": 26,
+    "made": 27,
     "total": 30,
-    "remaining": 4,
+    "remaining": 3,
     "current_video": "jObOjhUkf50.mp4",
-    "stage": "Round 2: clipping & scheduling jObOjhUkf50.mp4",
-    "updated_at": "2026-12-23T12:58:28Z"
+    "stage": "Completed 27/30 Shorts (last: jObOjhUkf50.mp4)",
+    "updated_at": "2026-12-23T13:00:47Z"
   }
 }
