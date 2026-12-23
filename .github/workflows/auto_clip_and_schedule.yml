@@ -30,7 +30,7 @@ on:
       max_sec:
         description: "Max clip duration (seconds, <60)"
         required: false
-        default: "58"
+        default: "44"
       captions:
         description: "Burn premium editorial gold captions"
         type: boolean
