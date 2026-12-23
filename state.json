@@ -269,11 +269,18 @@
       "url": "https://youtube.com/shorts/P9F6FlLrjbA",
       "publish_at_utc": "2026-12-29T10:00:00Z",
       "source_id": "3ryID_SwU5E"
+    },
+    {
+      "video_id": "YTAQtipbYds",
+      "title": "Completing the Deadliest Obstacle Course Level 1",
+      "url": "https://youtube.com/shorts/YTAQtipbYds",
+      "publish_at_utc": "2026-12-29T15:00:00Z",
+      "source_id": "PWirijQkH4M"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2026-12-29T10:00:00Z",
+  "last_scheduled_utc": "2026-12-29T15:00:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
@@ -605,6 +612,10 @@
       [
         1058.0,
         1116.0
+      ],
+      [
+        1056.0,
+        1114.0
       ]
     ],
     "yhB3BgJyGl8": [
@@ -733,12 +744,12 @@
     "zmZf174M5N4"
   ],
   "cloud_live": {
-    "running": true,
-    "made": 29,
+    "running": false,
+    "made": 30,
     "total": 30,
-    "remaining": 1,
+    "remaining": 0,
     "current_video": "PWirijQkH4M.mp4",
-    "stage": "Round 2: clipping & scheduling PWirijQkH4M.mp4",
-    "updated_at": "2026-12-23T13:05:26Z"
+    "stage": "Completed 30/30 Shorts (last: PWirijQkH4M.mp4)",
+    "updated_at": "2026-12-23T13:08:03Z"
   }
 }
