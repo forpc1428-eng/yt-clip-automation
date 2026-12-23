@@ -402,6 +402,10 @@
       [
         0.5,
         50.0
+      ],
+      [
+        1016.0,
+        1056.0
       ]
     ],
     "4SNThp0YiU4": [
@@ -609,11 +613,11 @@
   ],
   "cloud_live": {
     "running": true,
-    "made": 3,
+    "made": 4,
     "total": 30,
-    "remaining": 27,
+    "remaining": 26,
     "current_video": "erLbbextvlY.mp4",
-    "stage": "Round 1: clipping & scheduling erLbbextvlY.mp4",
-    "updated_at": "2026-12-23T11:49:45Z"
+    "stage": "Completed 4/30 Shorts (last: erLbbextvlY.mp4)",
+    "updated_at": "2026-12-23T11:52:47Z"
   }
 }
