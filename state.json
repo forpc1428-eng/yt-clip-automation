@@ -452,6 +452,10 @@
       [
         124.0,
         174.0
+      ],
+      [
+        1445.0,
+        1493.0
       ]
     ],
     "iogcY_4xGjo": [
@@ -689,11 +693,11 @@
   ],
   "cloud_live": {
     "running": true,
-    "made": 23,
+    "made": 24,
     "total": 30,
-    "remaining": 7,
+    "remaining": 6,
     "current_video": "4SNThp0YiU4.mp4",
-    "stage": "Round 2: clipping & scheduling 4SNThp0YiU4.mp4",
-    "updated_at": "2026-12-23T12:50:32Z"
+    "stage": "Completed 24/30 Shorts (last: 4SNThp0YiU4.mp4)",
+    "updated_at": "2026-12-23T12:53:28Z"
   }
 }
