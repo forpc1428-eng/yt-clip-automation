@@ -594,5 +594,14 @@
     "oQ-TGGsTBsE",
     "pjzC4048bhU",
     "zmZf174M5N4"
-  ]
+  ],
+  "cloud_live": {
+    "running": true,
+    "made": 0,
+    "total": 30,
+    "remaining": 30,
+    "current_video": "",
+    "stage": "Starting cloud batch (20 Drive videos)",
+    "updated_at": "2026-12-23T11:39:41Z"
+  }
 }
