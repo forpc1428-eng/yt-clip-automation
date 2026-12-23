@@ -106,6 +106,21 @@
       "name": "01_youtubers_compete_for_1_million.mp4",
       "youtube_id": "gzVYbme-DeY",
       "publish_at_utc": "2026-12-28T10:00:00Z"
+    },
+    "1nzI6ZvBzY7TqjZseU8Y7pBQJp11xP4Tq": {
+      "name": "01_youtubers_compete_for_1_million.mp4",
+      "youtube_id": "Kke9_2zSfyE",
+      "publish_at_utc": "2026-12-30T04:30:00Z"
+    },
+    "1KB6zZ-rCfpyMNA39iYvD9DMy62iwOrDf": {
+      "name": "01_i_rented_a_million_dollar_hotel_room.mp4",
+      "youtube_id": "5KNClclrYE8",
+      "publish_at_utc": "2026-12-30T10:00:00Z"
+    },
+    "1T4A-20LvADixsLyCvoGOAwIgJ4qz8tLA": {
+      "name": "01_i_rented_a_million_dollar_hotel_room.mp4",
+      "youtube_id": "-ULb0qWJxpI",
+      "publish_at_utc": "2026-12-30T15:00:00Z"
     }
   },
   "scheduled_items": [
@@ -276,11 +291,32 @@
       "url": "https://youtube.com/shorts/YTAQtipbYds",
       "publish_at_utc": "2026-12-29T15:00:00Z",
       "source_id": "PWirijQkH4M"
+    },
+    {
+      "video_id": "Kke9_2zSfyE",
+      "title": "YouTubers Compete for $1 Million (Unseen Moment)",
+      "url": "https://youtube.com/shorts/Kke9_2zSfyE",
+      "publish_at_utc": "2026-12-30T04:30:00Z",
+      "source_id": "1nzI6ZvBzY7TqjZseU8Y7pBQJp11xP4Tq"
+    },
+    {
+      "video_id": "5KNClclrYE8",
+      "title": "I Rented a Million Dollar Hotel Room!",
+      "url": "https://youtube.com/shorts/5KNClclrYE8",
+      "publish_at_utc": "2026-12-30T10:00:00Z",
+      "source_id": "1KB6zZ-rCfpyMNA39iYvD9DMy62iwOrDf"
+    },
+    {
+      "video_id": "-ULb0qWJxpI",
+      "title": "I Rented a Million Dollar Hotel Room! (Unseen Moment)",
+      "url": "https://youtube.com/shorts/-ULb0qWJxpI",
+      "publish_at_utc": "2026-12-30T15:00:00Z",
+      "source_id": "1T4A-20LvADixsLyCvoGOAwIgJ4qz8tLA"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2026-12-29T15:00:00Z",
+  "last_scheduled_utc": "2026-12-30T15:00:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
