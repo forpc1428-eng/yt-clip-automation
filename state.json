@@ -510,6 +510,10 @@
       [
         44.5,
         88.0
+      ],
+      [
+        44.5,
+        88.0
       ]
     ],
     "PWirijQkH4M": [
@@ -633,11 +637,11 @@
   ],
   "cloud_live": {
     "running": true,
-    "made": 9,
+    "made": 10,
     "total": 30,
-    "remaining": 21,
+    "remaining": 20,
     "current_video": "3ryID_SwU5E.mp4",
-    "stage": "Round 1: clipping & scheduling 3ryID_SwU5E.mp4",
-    "updated_at": "2026-12-23T12:09:58Z"
+    "stage": "Completed 10/30 Shorts (last: 3ryID_SwU5E.mp4)",
+    "updated_at": "2026-12-23T12:12:50Z"
   }
 }
