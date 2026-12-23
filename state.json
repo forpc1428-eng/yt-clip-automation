@@ -334,6 +334,10 @@
       [
         906.8,
         936.8
+      ],
+      [
+        43.0,
+        96.0
       ]
     ],
     "48h57PspBec": [
@@ -601,11 +605,11 @@
   ],
   "cloud_live": {
     "running": true,
-    "made": 1,
+    "made": 2,
     "total": 30,
-    "remaining": 29,
+    "remaining": 28,
     "current_video": "KrLj6nc516A.mp4",
-    "stage": "Round 1: clipping & scheduling KrLj6nc516A.mp4",
-    "updated_at": "2026-12-23T11:42:33Z"
+    "stage": "Completed 2/30 Shorts (last: KrLj6nc516A.mp4)",
+    "updated_at": "2026-12-23T11:45:35Z"
   }
 }
