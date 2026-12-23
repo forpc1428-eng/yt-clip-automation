@@ -474,6 +474,10 @@
       [
         0.48,
         56.0
+      ],
+      [
+        48.0,
+        88.0
       ]
     ],
     "FM7Z-Xq8Drc": [
@@ -625,11 +629,11 @@
   ],
   "cloud_live": {
     "running": true,
-    "made": 7,
+    "made": 8,
     "total": 30,
-    "remaining": 23,
+    "remaining": 22,
     "current_video": "jObOjhUkf50.mp4",
-    "stage": "Round 1: clipping & scheduling jObOjhUkf50.mp4",
-    "updated_at": "2026-12-23T12:03:35Z"
+    "stage": "Completed 8/30 Shorts (last: jObOjhUkf50.mp4)",
+    "updated_at": "2026-12-23T12:06:20Z"
   }
 }
