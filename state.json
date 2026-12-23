@@ -302,6 +302,10 @@
       [
         603.0,
         646.0
+      ],
+      [
+        49.0,
+        89.0
       ]
     ],
     "1WEAJ-DFkHE": [
@@ -665,11 +669,11 @@
   ],
   "cloud_live": {
     "running": true,
-    "made": 17,
+    "made": 18,
     "total": 30,
-    "remaining": 13,
+    "remaining": 12,
     "current_video": "hUYP14z7zOQ.mp4",
-    "stage": "Round 1: clipping & scheduling hUYP14z7zOQ.mp4",
-    "updated_at": "2026-12-23T12:35:47Z"
+    "stage": "Completed 18/30 Shorts (last: hUYP14z7zOQ.mp4)",
+    "updated_at": "2026-12-23T12:38:43Z"
   }
 }
