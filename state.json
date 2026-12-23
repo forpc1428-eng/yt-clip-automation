@@ -634,6 +634,10 @@
       [
         1235.8,
         1265.8
+      ],
+      [
+        126.0,
+        169.0
       ]
     ]
   },
@@ -661,11 +665,11 @@
   ],
   "cloud_live": {
     "running": true,
-    "made": 16,
+    "made": 17,
     "total": 30,
-    "remaining": 14,
+    "remaining": 13,
     "current_video": "0BjlBnfHcHM.mp4",
-    "stage": "Round 1: clipping & scheduling 0BjlBnfHcHM.mp4",
-    "updated_at": "2026-12-23T12:32:41Z"
+    "stage": "Completed 17/30 Shorts (last: 0BjlBnfHcHM.mp4)",
+    "updated_at": "2026-12-23T12:35:46Z"
   }
 }
