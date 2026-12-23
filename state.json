@@ -255,11 +255,18 @@
       "url": "https://youtube.com/shorts/ngxrhDKaSGU",
       "publish_at_utc": "2026-12-28T15:00:00Z",
       "source_id": "jObOjhUkf50"
+    },
+    {
+      "video_id": "xLRHETAqBno",
+      "title": "The Final Elimination: Who Wins the $500,000?",
+      "url": "https://youtube.com/shorts/xLRHETAqBno",
+      "publish_at_utc": "2026-12-29T04:30:00Z",
+      "source_id": "FM7Z-Xq8Drc"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2026-12-28T15:00:00Z",
+  "last_scheduled_utc": "2026-12-29T04:30:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
@@ -547,6 +554,10 @@
       [
         0.0,
         55.0
+      ],
+      [
+        1334.0,
+        1374.0
       ]
     ],
     "3ryID_SwU5E": [
@@ -712,11 +723,11 @@
   ],
   "cloud_live": {
     "running": true,
-    "made": 27,
+    "made": 28,
     "total": 30,
-    "remaining": 3,
+    "remaining": 2,
     "current_video": "FM7Z-Xq8Drc.mp4",
-    "stage": "Round 2: clipping & scheduling FM7Z-Xq8Drc.mp4",
-    "updated_at": "2026-12-23T13:00:49Z"
+    "stage": "Completed 28/30 Shorts (last: FM7Z-Xq8Drc.mp4)",
+    "updated_at": "2026-12-23T13:02:42Z"
   }
 }
