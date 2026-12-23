@@ -121,6 +121,21 @@
       "name": "01_i_rented_a_million_dollar_hotel_room.mp4",
       "youtube_id": "-ULb0qWJxpI",
       "publish_at_utc": "2026-12-30T15:00:00Z"
+    },
+    "1U8lrXwnnhSxeSe-9hz70RovqkuIpgiy3": {
+      "name": "01_will_the_tesla_key_work.mp4",
+      "youtube_id": "Ph5R4HrLaBw",
+      "publish_at_utc": "2026-12-31T04:30:00Z"
+    },
+    "1oxZtbjOg-VsClHq8zuxFNwqJ7GR_8Gxy": {
+      "name": "01_will_the_tesla_key_work.mp4",
+      "youtube_id": "8gOS1Vm-qe0",
+      "publish_at_utc": "2026-12-31T10:00:00Z"
+    },
+    "1x2cuQY_nPs--mFj_xzEH1lyFoQ59g_jB": {
+      "name": "01_the_1_vs_250_000_vacation_challenge.mp4",
+      "youtube_id": "w4OkTAGj19s",
+      "publish_at_utc": "2026-12-31T15:00:00Z"
     }
   },
   "scheduled_items": [
@@ -312,11 +327,32 @@
       "url": "https://youtube.com/shorts/-ULb0qWJxpI",
       "publish_at_utc": "2026-12-30T15:00:00Z",
       "source_id": "1T4A-20LvADixsLyCvoGOAwIgJ4qz8tLA"
+    },
+    {
+      "video_id": "Ph5R4HrLaBw",
+      "title": "Will the Tesla Key Work?",
+      "url": "https://youtube.com/shorts/Ph5R4HrLaBw",
+      "publish_at_utc": "2026-12-31T04:30:00Z",
+      "source_id": "1U8lrXwnnhSxeSe-9hz70RovqkuIpgiy3"
+    },
+    {
+      "video_id": "8gOS1Vm-qe0",
+      "title": "Will the Tesla Key Work? (Unseen Moment)",
+      "url": "https://youtube.com/shorts/8gOS1Vm-qe0",
+      "publish_at_utc": "2026-12-31T10:00:00Z",
+      "source_id": "1oxZtbjOg-VsClHq8zuxFNwqJ7GR_8Gxy"
+    },
+    {
+      "video_id": "w4OkTAGj19s",
+      "title": "The $1 vs $250,000 Vacation Challenge",
+      "url": "https://youtube.com/shorts/w4OkTAGj19s",
+      "publish_at_utc": "2026-12-31T15:00:00Z",
+      "source_id": "1x2cuQY_nPs--mFj_xzEH1lyFoQ59g_jB"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2026-12-30T15:00:00Z",
+  "last_scheduled_utc": "2026-12-31T15:00:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
