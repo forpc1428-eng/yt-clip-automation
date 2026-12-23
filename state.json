@@ -456,6 +456,10 @@
       [
         43.0,
         96.0
+      ],
+      [
+        0.0,
+        56.0
       ]
     ],
     "jObOjhUkf50": [
@@ -621,11 +625,11 @@
   ],
   "cloud_live": {
     "running": true,
-    "made": 6,
+    "made": 7,
     "total": 30,
-    "remaining": 24,
+    "remaining": 23,
     "current_video": "9RhWXPcKBI8.mp4",
-    "stage": "Round 1: clipping & scheduling 9RhWXPcKBI8.mp4",
-    "updated_at": "2026-12-23T12:00:03Z"
+    "stage": "Completed 7/30 Shorts (last: 9RhWXPcKBI8.mp4)",
+    "updated_at": "2026-12-23T12:03:34Z"
   }
 }
