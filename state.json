@@ -151,6 +151,21 @@
       "name": "01_massive_500_000_coin_flip_moment.mp4",
       "youtube_id": "K9cHUBjzqfw",
       "publish_at_utc": "2027-01-01T15:00:00Z"
+    },
+    "1q6qVspZpCImBtSdBzlGaM0oPI3KusoKF": {
+      "name": "01_living_in_a_100_000_000_mega_mansion.mp4",
+      "youtube_id": "Vmf8qxVJwIM",
+      "publish_at_utc": "2027-01-02T04:30:00Z"
+    },
+    "1KLifEKlw7-TPBni_VU-vClQFTuDugoHg": {
+      "name": "01_living_in_a_100_000_000_mega_mansion.mp4",
+      "youtube_id": "RRP2VfbYBQA",
+      "publish_at_utc": "2027-01-02T10:00:00Z"
+    },
+    "1qxVv2H3fQ9kTyXi3Vt54BHpiQ_XK3XHQ": {
+      "name": "01_the_easiest_obstacle_course_ever.mp4",
+      "youtube_id": "Q-44JpRwdPE",
+      "publish_at_utc": "2027-01-02T15:00:00Z"
     }
   },
   "scheduled_items": [
@@ -384,11 +399,32 @@
       "url": "https://youtube.com/shorts/K9cHUBjzqfw",
       "publish_at_utc": "2027-01-01T15:00:00Z",
       "source_id": "1Xe-L8ejsSgJvMH0fEKVVPXpdWasaUEey"
+    },
+    {
+      "video_id": "Vmf8qxVJwIM",
+      "title": "Living in a $100,000,000 Mega Mansion",
+      "url": "https://youtube.com/shorts/Vmf8qxVJwIM",
+      "publish_at_utc": "2027-01-02T04:30:00Z",
+      "source_id": "1q6qVspZpCImBtSdBzlGaM0oPI3KusoKF"
+    },
+    {
+      "video_id": "RRP2VfbYBQA",
+      "title": "Living in a $100,000,000 Mega Mansion (Unseen Moment)",
+      "url": "https://youtube.com/shorts/RRP2VfbYBQA",
+      "publish_at_utc": "2027-01-02T10:00:00Z",
+      "source_id": "1KLifEKlw7-TPBni_VU-vClQFTuDugoHg"
+    },
+    {
+      "video_id": "Q-44JpRwdPE",
+      "title": "The Easiest Obstacle Course Ever?",
+      "url": "https://youtube.com/shorts/Q-44JpRwdPE",
+      "publish_at_utc": "2027-01-02T15:00:00Z",
+      "source_id": "1qxVv2H3fQ9kTyXi3Vt54BHpiQ_XK3XHQ"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2027-01-01T15:00:00Z",
+  "last_scheduled_utc": "2027-01-02T15:00:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
