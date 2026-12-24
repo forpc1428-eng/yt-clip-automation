@@ -136,6 +136,21 @@
       "name": "01_the_1_vs_250_000_vacation_challenge.mp4",
       "youtube_id": "w4OkTAGj19s",
       "publish_at_utc": "2026-12-31T15:00:00Z"
+    },
+    "1ekz788XAWe36Dzpg4cAxCM0KC3QisdFB": {
+      "name": "01_the_1_vs_250_000_vacation_challenge.mp4",
+      "youtube_id": "JHpxZqHfwt4",
+      "publish_at_utc": "2027-01-01T04:30:00Z"
+    },
+    "1jG8TNgnAZ8iTkzNiI51P4Ro2fL_aL1Wb": {
+      "name": "01_massive_500_000_coin_flip_moment.mp4",
+      "youtube_id": "tWTzXX8LzE4",
+      "publish_at_utc": "2027-01-01T10:00:00Z"
+    },
+    "1Xe-L8ejsSgJvMH0fEKVVPXpdWasaUEey": {
+      "name": "01_massive_500_000_coin_flip_moment.mp4",
+      "youtube_id": "K9cHUBjzqfw",
+      "publish_at_utc": "2027-01-01T15:00:00Z"
     }
   },
   "scheduled_items": [
@@ -348,11 +363,32 @@
       "url": "https://youtube.com/shorts/w4OkTAGj19s",
       "publish_at_utc": "2026-12-31T15:00:00Z",
       "source_id": "1x2cuQY_nPs--mFj_xzEH1lyFoQ59g_jB"
+    },
+    {
+      "video_id": "JHpxZqHfwt4",
+      "title": "The $1 vs $250,000 Vacation Challenge (Unseen Moment)",
+      "url": "https://youtube.com/shorts/JHpxZqHfwt4",
+      "publish_at_utc": "2027-01-01T04:30:00Z",
+      "source_id": "1ekz788XAWe36Dzpg4cAxCM0KC3QisdFB"
+    },
+    {
+      "video_id": "tWTzXX8LzE4",
+      "title": "Massive $500,000 Coin Flip Moment!",
+      "url": "https://youtube.com/shorts/tWTzXX8LzE4",
+      "publish_at_utc": "2027-01-01T10:00:00Z",
+      "source_id": "1jG8TNgnAZ8iTkzNiI51P4Ro2fL_aL1Wb"
+    },
+    {
+      "video_id": "K9cHUBjzqfw",
+      "title": "Massive $500,000 Coin Flip Moment! (Unseen Moment)",
+      "url": "https://youtube.com/shorts/K9cHUBjzqfw",
+      "publish_at_utc": "2027-01-01T15:00:00Z",
+      "source_id": "1Xe-L8ejsSgJvMH0fEKVVPXpdWasaUEey"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2026-12-31T15:00:00Z",
+  "last_scheduled_utc": "2027-01-01T15:00:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
