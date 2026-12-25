@@ -186,6 +186,21 @@
       "name": "01_exploring_a_250_million_private_isla.mp4",
       "youtube_id": "oFVh1zhFl5k",
       "publish_at_utc": "2027-01-04T04:30:00Z"
+    },
+    "1KTkODwIoHoqrv-yLpWgLxDL5d8eLxCLK": {
+      "name": "01_exploring_a_250_million_private_isla.mp4",
+      "youtube_id": "G1XaS11bBok",
+      "publish_at_utc": "2027-01-04T10:00:00Z"
+    },
+    "1JD6l79bP27CVk4yUm05qbggfskD4tBUl": {
+      "name": "01_surviving_100_days_in_a_circle.mp4",
+      "youtube_id": "WiLNTaXA7kg",
+      "publish_at_utc": "2027-01-04T15:00:00Z"
+    },
+    "1WWD2onlGmqamQEap7gePf163QmqrGXQn": {
+      "name": "01_surviving_100_days_in_a_circle.mp4",
+      "youtube_id": "g2m19q-v438",
+      "publish_at_utc": "2027-01-05T04:30:00Z"
     }
   },
   "scheduled_items": [
@@ -468,11 +483,32 @@
       "url": "https://youtube.com/shorts/oFVh1zhFl5k",
       "publish_at_utc": "2027-01-04T04:30:00Z",
       "source_id": "1fL0Kv4QA6e1dO9Po75PDASKg744COSIl"
+    },
+    {
+      "video_id": "G1XaS11bBok",
+      "title": "Exploring a $250 Million Private Island (Unseen Moment)",
+      "url": "https://youtube.com/shorts/G1XaS11bBok",
+      "publish_at_utc": "2027-01-04T10:00:00Z",
+      "source_id": "1KTkODwIoHoqrv-yLpWgLxDL5d8eLxCLK"
+    },
+    {
+      "video_id": "WiLNTaXA7kg",
+      "title": "Surviving 100 Days in a Circle",
+      "url": "https://youtube.com/shorts/WiLNTaXA7kg",
+      "publish_at_utc": "2027-01-04T15:00:00Z",
+      "source_id": "1JD6l79bP27CVk4yUm05qbggfskD4tBUl"
+    },
+    {
+      "video_id": "g2m19q-v438",
+      "title": "Surviving 100 Days in a Circle (Unseen Moment)",
+      "url": "https://youtube.com/shorts/g2m19q-v438",
+      "publish_at_utc": "2027-01-05T04:30:00Z",
+      "source_id": "1WWD2onlGmqamQEap7gePf163QmqrGXQn"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2027-01-04T04:30:00Z",
+  "last_scheduled_utc": "2027-01-05T04:30:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
