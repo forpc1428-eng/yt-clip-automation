@@ -181,6 +181,11 @@
       "name": "01_stranded_at_sea_the_ultimate_surviva.mp4",
       "youtube_id": "EsUlbQmFzVs",
       "publish_at_utc": "2027-01-03T15:00:00Z"
+    },
+    "1fL0Kv4QA6e1dO9Po75PDASKg744COSIl": {
+      "name": "01_exploring_a_250_million_private_isla.mp4",
+      "youtube_id": "oFVh1zhFl5k",
+      "publish_at_utc": "2027-01-04T04:30:00Z"
     }
   },
   "scheduled_items": [
@@ -456,11 +461,18 @@
       "url": "https://youtube.com/shorts/EsUlbQmFzVs",
       "publish_at_utc": "2027-01-03T15:00:00Z",
       "source_id": "1snn7-C730-2hez00FULkCAhUG7WhE9ia"
+    },
+    {
+      "video_id": "oFVh1zhFl5k",
+      "title": "Exploring a $250 Million Private Island",
+      "url": "https://youtube.com/shorts/oFVh1zhFl5k",
+      "publish_at_utc": "2027-01-04T04:30:00Z",
+      "source_id": "1fL0Kv4QA6e1dO9Po75PDASKg744COSIl"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2027-01-03T15:00:00Z",
+  "last_scheduled_utc": "2027-01-04T04:30:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
