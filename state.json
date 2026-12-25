@@ -166,6 +166,21 @@
       "name": "01_the_easiest_obstacle_course_ever.mp4",
       "youtube_id": "Q-44JpRwdPE",
       "publish_at_utc": "2027-01-02T15:00:00Z"
+    },
+    "1sfuypG7Bv5budkdm2xZpE2hL6F-Bjwin": {
+      "name": "01_the_easiest_obstacle_course_ever.mp4",
+      "youtube_id": "EPzI97neZQg",
+      "publish_at_utc": "2027-01-03T04:30:00Z"
+    },
+    "1S9tJtsEozFyLqJUgrCu-ajFj9OQ9XQcF": {
+      "name": "01_stranded_at_sea_the_ultimate_surviva.mp4",
+      "youtube_id": "e4z2nN61FBI",
+      "publish_at_utc": "2027-01-03T10:00:00Z"
+    },
+    "1snn7-C730-2hez00FULkCAhUG7WhE9ia": {
+      "name": "01_stranded_at_sea_the_ultimate_surviva.mp4",
+      "youtube_id": "EsUlbQmFzVs",
+      "publish_at_utc": "2027-01-03T15:00:00Z"
     }
   },
   "scheduled_items": [
@@ -420,11 +435,32 @@
       "url": "https://youtube.com/shorts/Q-44JpRwdPE",
       "publish_at_utc": "2027-01-02T15:00:00Z",
       "source_id": "1qxVv2H3fQ9kTyXi3Vt54BHpiQ_XK3XHQ"
+    },
+    {
+      "video_id": "EPzI97neZQg",
+      "title": "The Easiest Obstacle Course Ever? (Unseen Moment)",
+      "url": "https://youtube.com/shorts/EPzI97neZQg",
+      "publish_at_utc": "2027-01-03T04:30:00Z",
+      "source_id": "1sfuypG7Bv5budkdm2xZpE2hL6F-Bjwin"
+    },
+    {
+      "video_id": "e4z2nN61FBI",
+      "title": "Stranded at Sea: The Ultimate Survival Challenge",
+      "url": "https://youtube.com/shorts/e4z2nN61FBI",
+      "publish_at_utc": "2027-01-03T10:00:00Z",
+      "source_id": "1S9tJtsEozFyLqJUgrCu-ajFj9OQ9XQcF"
+    },
+    {
+      "video_id": "EsUlbQmFzVs",
+      "title": "Stranded at Sea: The Ultimate Survival Chall (Unseen Moment)",
+      "url": "https://youtube.com/shorts/EsUlbQmFzVs",
+      "publish_at_utc": "2027-01-03T15:00:00Z",
+      "source_id": "1snn7-C730-2hez00FULkCAhUG7WhE9ia"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2027-01-02T15:00:00Z",
+  "last_scheduled_utc": "2027-01-03T15:00:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
