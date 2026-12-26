@@ -216,6 +216,21 @@
       "name": "01_can_he_beat_ronaldo_for_1_000_000.mp4",
       "youtube_id": "39KsKS2jGng",
       "publish_at_utc": "2027-01-06T04:30:00Z"
+    },
+    "1tdghf1B0SzTElvzwgPcnMdFitiegrbeA": {
+      "name": "01_can_he_beat_ronaldo_for_1_000_000.mp4",
+      "youtube_id": "jx8gGJ7X__U",
+      "publish_at_utc": "2027-01-06T10:00:00Z"
+    },
+    "1JlwGF-hm1aTDKQ4UuEeUspABnyoi5Tze": {
+      "name": "01_beast_games_iron_ore_quest.mp4",
+      "youtube_id": "1bzoldAraCo",
+      "publish_at_utc": "2027-01-06T15:00:00Z"
+    },
+    "1ZMDFlaJzUmATigOgEAQKXuz2HvAusd6_": {
+      "name": "01_beast_games_iron_ore_quest.mp4",
+      "youtube_id": "zmeyEn5MWlw",
+      "publish_at_utc": "2027-01-07T04:30:00Z"
     }
   },
   "scheduled_items": [
@@ -540,11 +555,32 @@
       "url": "https://youtube.com/shorts/39KsKS2jGng",
       "publish_at_utc": "2027-01-06T04:30:00Z",
       "source_id": "1x9wI_SyaJ_oC1m__861wxiGZ8QTFVWLN"
+    },
+    {
+      "video_id": "jx8gGJ7X__U",
+      "title": "Can He Beat Ronaldo for $1,000,000? (Unseen Moment)",
+      "url": "https://youtube.com/shorts/jx8gGJ7X__U",
+      "publish_at_utc": "2027-01-06T10:00:00Z",
+      "source_id": "1tdghf1B0SzTElvzwgPcnMdFitiegrbeA"
+    },
+    {
+      "video_id": "1bzoldAraCo",
+      "title": "Beast Games Iron Ore Quest",
+      "url": "https://youtube.com/shorts/1bzoldAraCo",
+      "publish_at_utc": "2027-01-06T15:00:00Z",
+      "source_id": "1JlwGF-hm1aTDKQ4UuEeUspABnyoi5Tze"
+    },
+    {
+      "video_id": "zmeyEn5MWlw",
+      "title": "Beast Games Iron Ore Quest (Unseen Moment)",
+      "url": "https://youtube.com/shorts/zmeyEn5MWlw",
+      "publish_at_utc": "2027-01-07T04:30:00Z",
+      "source_id": "1ZMDFlaJzUmATigOgEAQKXuz2HvAusd6_"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2027-01-06T04:30:00Z",
+  "last_scheduled_utc": "2027-01-07T04:30:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
