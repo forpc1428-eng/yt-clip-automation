@@ -231,6 +231,11 @@
       "name": "01_beast_games_iron_ore_quest.mp4",
       "youtube_id": "zmeyEn5MWlw",
       "publish_at_utc": "2027-01-07T04:30:00Z"
+    },
+    "10zwKUTVL-Jjz8DwHKfLQwoc0Fka_804r": {
+      "name": "01_flying_on_a_500_000_private_jet.mp4",
+      "youtube_id": "h8A6InCqwa0",
+      "publish_at_utc": "2027-01-07T10:00:00Z"
     }
   },
   "scheduled_items": [
@@ -576,11 +581,18 @@
       "url": "https://youtube.com/shorts/zmeyEn5MWlw",
       "publish_at_utc": "2027-01-07T04:30:00Z",
       "source_id": "1ZMDFlaJzUmATigOgEAQKXuz2HvAusd6_"
+    },
+    {
+      "video_id": "h8A6InCqwa0",
+      "title": "Flying on a $500,000 Private Jet",
+      "url": "https://youtube.com/shorts/h8A6InCqwa0",
+      "publish_at_utc": "2027-01-07T10:00:00Z",
+      "source_id": "10zwKUTVL-Jjz8DwHKfLQwoc0Fka_804r"
     }
   ],
   "recent_clips": [],
   "uploaded_clip_keys": {},
-  "last_scheduled_utc": "2027-01-07T04:30:00Z",
+  "last_scheduled_utc": "2027-01-07T10:00:00Z",
   "history": [
     {
       "event": "youtube_cleanup",
